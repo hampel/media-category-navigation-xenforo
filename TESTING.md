@@ -17,7 +17,7 @@ needs a person. `DESIGN.md` explains why each piece is built the way it is.
 | template modifications `hampel_mcn_container_media_pages`, `hampel_mcn_container_media_pages_bottom`, `hampel_mcn_view_media_pages` | the same two templates | keep the subcategory page when the media is paged |
 | template modification `hampel_mcn_rebuild_folded_titles` | `admin:tools_rebuild` | the rebuild for folded titles |
 | templates `hampel_mcn_category_search`, `hampel_mcn_add_media_chooser` | public | the page of search results; the add-media chooser |
-| route `media/category-search` | public | the type-ahead's JSON endpoint and the results page |
+| route `media/hampel-mcn-category-search`, at `media/category-search/` | public | the type-ahead's JSON endpoint and the results page |
 | code event `hampel_media_category_search_terms` | fired by `Search\CategorySearch` | the extension point other add-ons answer; a public contract |
 | listener `hampel_admin_api_redaction` | — | declares no secrets to the Admin API; idle without it |
 | column `hampel_mcn_title_folded` | `xf_mg_category` | the folded title the search matches; added on install, dropped on uninstall |

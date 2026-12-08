@@ -5,7 +5,7 @@
 <div class="blocks">
 	<xf:if is="$hampelMcnAddAny">
 		<div class="block block--treeEntryChooser">
-			<form action="{{ link('media/category-search') }}" method="get" class="block-container">
+			<form action="{{ link('media/hampel-mcn-category-search') }}" method="get" class="block-container">
 				<h2 class="block-header">{{ phrase('hampel_mcn_choose_a_category') }}</h2>
 				<div class="block-body">
 					<div class="block-row">
@@ -13,7 +13,7 @@
 							<li>
 								<xf:textbox name="q" type="search"
 									data-xf-init="search-auto-complete"
-									data-acurl="{{ link('media/category-search') }}"
+									data-acurl="{{ link('media/hampel-mcn-category-search') }}"
 									placeholder="{{ phrase('hampel_mcn_find_a_category') }}"
 									aria-label="{{ phrase('hampel_mcn_search_categories') }}"
 									autofocus="autofocus" />

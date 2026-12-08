@@ -1,7 +1,7 @@
 {
     "route_type": "public",
     "route_prefix": "media",
-    "sub_name": "category-search",
+    "sub_name": "hampel-mcn-category-search",
     "format": "category-search/",
     "build_class": "",
     "build_method": "",
