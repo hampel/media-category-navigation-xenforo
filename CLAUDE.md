@@ -1,0 +1,38 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this
+repository.
+
+Media Category Navigation is a XenForo add-on (`Hampel/MediaCategoryNav`) that replaces XenForo
+Media Gallery's full category tree with a neighbourhood list and a type-ahead category search, for
+galleries with thousands of categories. The repository root is the add-on directory,
+`src/addons/Hampel/MediaCategoryNav/` inside a XenForo install. It requires XFMG.
+
+**Read `DESIGN.md` before changing anything.** It holds where stock XFMG loads the whole tree, the
+approach, and the extension point's contract, which another add-on codes against.
+
+## The add-on is generic, and may be published
+
+**Nothing committed names a real forum, site, host or path**, including commit messages. The
+gallery that prompted it and the measurements taken there are in `CLAUDE.local.md`, gitignored.
+Describe a large gallery by its numbers, never by its name.
+
+## The extension point is a public contract
+
+**Changing the search-terms event's name, signature or meaning breaks every add-on that listens to
+it**, and none of them is in this repository to fail a test. Change it only in a version bump that
+says so in `CHANGELOG.md`, and update `DESIGN.md` in the same commit.
+
+## Commands
+
+Run from the XenForo install root; `cmd.php` resolves the install from its own location, so a path
+to it works from this directory too.
+
+```bash
+php cmd.php xf-dev:import --addon=Hampel/MediaCategoryNav       # after hand-editing _output/
+php cmd.php xf-dev:lint-templates --addon=Hampel/MediaCategoryNav
+php cmd.php xf-addon:export Hampel/MediaCategoryNav             # DB -> _output/, this add-on only
+```
+
+**Never run `xf-dev:export`** — its `--addon` defaults to every add-on on the install, and it
+overwrites `_output/` from the database.
