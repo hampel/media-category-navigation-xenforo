@@ -53,3 +53,22 @@ vendor/bin/phpstan analyse -c phpstan.floor.neon  # syntax at the PHP 7.2 floor
 the connection's collation, which can fold more than the column's, so a derived table of literals
 passes or fails for the wrong reason. `tests/Feature/WordMatchTest.php` builds a temporary table
 with the collation of `xf_mg_category.title`.
+
+## A gallery at scale
+
+`Seed/GalleryTreeSeeder.php` builds a gallery too large to show as one tree, for a forum with
+`Hampel/Seeder` installed: 3,346 categories under regions and parents, one parent with 900
+children, titles that need folding, and category permissions that give guests, members and a
+seeded group three different views. Run it in a sandbox, never on a shared forum, then drain the
+job queue so the permission cache is rebuilt:
+
+```bash
+php cmd.php seeder:run Hampel/MediaCategoryNav:GalleryTree --batch=mcnav-tree
+php cmd.php xf:run-jobs
+php cmd.php seeder:clean mcnav-tree --force
+```
+
+`-p containers=0` makes the regions and parents media categories that hold nothing, as a gallery
+upgraded from XenForo 1 has them. The docblock lists the other parameters. `build.json` removes
+`Seed/` from the release.
+
