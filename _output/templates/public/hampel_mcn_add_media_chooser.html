@@ -1,0 +1,90 @@
+<xf:title>{{ phrase('xfmg_add_media_to...') }}</xf:title>
+
+<xf:wrap template="xfmg_gallery_wrapper" />
+
+<div class="blocks">
+	<xf:if is="$hampelMcnAddAny">
+		<div class="block block--treeEntryChooser">
+			<form action="{{ link('media/category-search') }}" method="get" class="block-container">
+				<h2 class="block-header">{{ phrase('hampel_mcn_choose_a_category') }}</h2>
+				<div class="block-body">
+					<div class="block-row">
+						<ul class="inputList">
+							<li>
+								<xf:textbox name="q" type="search"
+									data-xf-init="search-auto-complete"
+									data-acurl="{{ link('media/category-search') }}"
+									placeholder="{{ phrase('hampel_mcn_find_a_category') }}"
+									aria-label="{{ phrase('hampel_mcn_search_categories') }}"
+									autofocus="autofocus" />
+							</li>
+						</ul>
+						<input type="hidden" name="mode" value="add" />
+					</div>
+					<xf:foreach loop="$hampelMcnAddCategories" value="$category">
+						<div class="block-row block-row--clickable block-row--separated fauxBlockLink">
+							<div class="contentRow contentRow--alignMiddle">
+								<div class="contentRow-main">
+									<h3 class="contentRow-title">
+										<a href="{{ link('media/categories/add', $category) }}" class="fauxBlockLink-blockLink">{$category.title}</a>
+									</h3>
+									<xf:if is="$category.breadcrumb_data is not empty">
+										<div class="contentRow-minor contentRow-minor--singleLine">
+											<xf:foreach loop="$category.breadcrumb_data" value="$crumb" i="$i"><xf:if is="$i > 1"> › </xf:if>{$crumb.title}</xf:foreach>
+										</div>
+									</xf:if>
+								</div>
+							</div>
+						</div>
+					</xf:foreach>
+				</div>
+			</form>
+		</div>
+	</xf:if>
+
+	<xf:if contentcheck="true">
+		<xf:if is="$hampelMcnAddAny">
+			<div class="blocks-textJoiner"><span></span><em>{{ phrase('or_separator') }}</em><span></span></div>
+		</xf:if>
+		<div class="block block--treeEntryChooser">
+			<div class="block-container">
+				<div class="block-body">
+					<xf:contentcheck>
+						<xf:if is="$canCreateAlbums">
+							<div class="block-row block-row--clickable block-row--separated fauxBlockLink">
+								<div class="contentRow contentRow--alignMiddle">
+									<div class="contentRow-main">
+										<h2 class="contentRow-title">
+											<a href="{{ link('media/albums/create') }}" class="fauxBlockLink-blockLink">
+												{{ phrase('xfmg_create_personal_album...') }}
+											</a>
+										</h2>
+										<div class="contentRow-minor">
+											{{ phrase('xfmg_personal_album_can_use_advanced_privacy_settings') }}
+										</div>
+									</div>
+								</div>
+							</div>
+						</xf:if>
+						<xf:if is="$canAddToAlbums">
+							<div class="block-row block-row--clickable block-row--separated fauxBlockLink">
+								<div class="contentRow contentRow--alignMiddle">
+									<div class="contentRow-main">
+										<h2 class="contentRow-title">
+											<a href="{{ link('media/albums/add') }}" class="fauxBlockLink-blockLink">
+												{{ phrase('xfmg_add_media_to_existing_album...') }}
+											</a>
+										</h2>
+										<div class="contentRow-minor">
+											{{ phrase('xfmg_you_will_be_shown_list_of_all_albums_that_you_can_add_media_to') }}
+										</div>
+									</div>
+								</div>
+							</div>
+						</xf:if>
+					</xf:contentcheck>
+				</div>
+			</div>
+		</div>
+	</xf:if>
+</div>

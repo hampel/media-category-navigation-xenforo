@@ -26,6 +26,9 @@ category when adding media.
   only categories the visitor may view are listed. Pressing Enter without choosing a result opens
   a page of results, which also works without JavaScript.
 - **A category's own list of subcategories is paged**, separately from the media below it.
+- **Adding media starts from the same search.** The page that asks where to add offers the search,
+  limited to categories the member may add to, in place of the whole tree; a member who may add
+  to only a few sees them listed. The album choices are unchanged.
 - **Neither is built from every category.** The pages read one list of category ids and counts and
   create only the categories they display, which is where most of the time went.
 

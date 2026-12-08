@@ -18,3 +18,8 @@ namespace Hampel\MediaCategoryNav\XFMG\Entity
 {
 	class XFCP_Category extends \XFMG\Entity\Category {}
 }
+
+namespace Hampel\MediaCategoryNav\XFMG\Pub\Controller
+{
+	class XFCP_Media extends \XFMG\Pub\Controller\Media {}
+}

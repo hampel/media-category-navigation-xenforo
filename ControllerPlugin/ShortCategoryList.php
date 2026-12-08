@@ -4,6 +4,7 @@ namespace Hampel\MediaCategoryNav\ControllerPlugin;
 
 use Hampel\MediaCategoryNav\Category\CategoryListData;
 use Hampel\MediaCategoryNav\Category\CategoryMap;
+use Hampel\MediaCategoryNav\Category\Threshold;
 use XFMG\Entity\Category;
 
 /**
@@ -13,9 +14,6 @@ use XFMG\Entity\Category;
  */
 trait ShortCategoryList
 {
-	/** @var int|null categories in the gallery, counted once a request */
-	protected static $hampelMcnCategoryCount;
-
 	/**
 	 * @param Category|null $category
 	 *
@@ -23,31 +21,19 @@ trait ShortCategoryList
 	 */
 	public function getCategoryListData(?Category $category = null)
 	{
-		$options = \XF::options();
-		$threshold = (int) $options->hampelMcnThreshold;
-		if ($threshold && self::hampelMcnCategoryCount() < $threshold)
+		if (!Threshold::applies())
 		{
 			$data = parent::getCategoryListData($category);
 
 			return is_array($data) ? $data : [];
 		}
 
+		$options = \XF::options();
 		$map = CategoryMap::load(\XF::visitor()->permission_combination_id);
 		$data = new CategoryListData($map, (int) $options->hampelMcnListCap, (int) $options->hampelMcnChildrenPerPage);
 
 		$childPage = $this->filter('category_page', 'uint');
 
 		return $data->build($category, is_numeric($childPage) ? max(1, (int) $childPage) : 1);
-	}
-
-	protected static function hampelMcnCategoryCount(): int
-	{
-		if (self::$hampelMcnCategoryCount === null)
-		{
-			$count = \XF::db()->fetchOne('SELECT COUNT(*) FROM xf_mg_category');
-			self::$hampelMcnCategoryCount = is_numeric($count) ? (int) $count : 0;
-		}
-
-		return self::$hampelMcnCategoryCount;
 	}
 }

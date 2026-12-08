@@ -6,8 +6,9 @@ supplies extra search terms; *The extension point* is the section an integrating
 
 **Status, 2026-12-08: the design is settled against a measurement, and the extension point's
 contract is final.** The category map, the side navigation, the paged subcategory list, the
-type-ahead search and the extension point are built; the add-media page is not. The questions
-still open are at the end, and none of them changes the extension point.
+type-ahead search, the extension point and the add-media page are built; the gallery index's
+count query is for a later release. The questions still open are at the end, and none of them
+changes the extension point.
 
 ## The problem
 
@@ -282,7 +283,7 @@ answers as core's search does: `results`, each with `id`, `type`, `text`, `url`,
 say *Category* on every row; a top-level category shows *Category* there. The handler highlights
 the start of each typed word itself. It appears above the category list in the gallery side
 navigation, by a template modification on `xfmg_gallery_wrapper`, wherever the shortened
-navigation does, and will appear on the add-media page.
+navigation does, and on the add-media page in `add` mode.
 
 **The script posts the form with the visitor's CSRF token, as core's search does, and a JSON
 request without one is refused.** The same form submitted by pressing Enter, with no result
@@ -402,6 +403,19 @@ The replacement keeps the stock album choices — create a personal album, add t
 gives the side navigation the gallery index's small tree, and swaps the category chooser for the
 type-ahead in `add` mode. Whether a visitor may add to any category at all, which stock decides by
 filtering the whole tree, comes from the map and the permission cache instead.
+
+**The permission cache decides the candidates and the entity decides the answer.** A category is
+a candidate when it is not a container and the visitor's cache grants `add`. Stock's
+`canAddMedia()` asks more than that — an allowed media type, and album permissions in an album
+category — so candidates are loaded and asked, a list-cap's worth at a time, stopping at the first
+that passes. When there are no more candidates than the list cap, all of them are loaded, and
+those that pass are listed under the search box with their parents, so a member who may add to a
+handful of categories picks one without typing. A guest is offered no category, as stock's
+`canAddMedia()` requires a member.
+
+On the seeded gallery of 3,347 categories, as an administrator who may add to most of them, on
+2026-12-08, median of five warm runs: stock 138 ms and 5.1 MB of HTML, the add-on 33 ms and
+53 KB.
 
 ## The gallery index's count query
 

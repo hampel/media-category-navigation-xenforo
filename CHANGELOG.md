@@ -11,5 +11,7 @@
   results for a search submitted without choosing one
 - the `hampel_media_category_search_terms` code event, for another add-on to supply more names
   for categories, and `Search\WordMatch`, its helper for matching them as titles are matched
+- the add-media page offers the category search, limited to categories the member may add to,
+  in place of the whole category tree, and lists them when there are only a few
 - options: category threshold, categories listed per level, subcategories per page, category
   search results
