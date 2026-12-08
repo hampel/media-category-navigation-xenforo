@@ -125,8 +125,39 @@ defaulting to 25, because a parent of 919 categories still cost 122 ms and 400 K
 children listed. The current category is always shown, and a capped list ends in a row giving the
 number not shown and pointing at the search, which is the way to the rest.
 
-**The body of a container category page lists its children too** (`descendentTree`), and stock
-lists them all. Capping it the same way is the default proposal; see the open questions.
+### A container page's own list of children is left to the style property
+
+**The body of a container category page lists its subcategories too** (`descendentTree`), all of
+them, and the add-on leaves that list complete. It is the page a member opens to browse that
+container, so it is the one place a full list is what was asked for, and the forum already
+controls it: XFMG's *Display category list* style property shows it on container pages under its
+default, *container list only*, and hides it under *never*. Proposed to Simon on 2026-12-08 in
+place of capping it; the add-on can add a cap later if a large container needs one.
+
+What the property does, read from XFMG 2.3.14's templates, since its labels do not say:
+
+| page | always | container list only | never |
+|---|---|---|---|
+| a container category | listed | listed | hidden |
+| a media or album category with subcategories | listed | hidden | hidden |
+| the gallery index | listed | hidden | hidden |
+
+It never touches the side navigation, which XFMG shows on every gallery page whatever it is set to.
+
+### A gallery upgraded from XenForo 1 may have no containers
+
+**XFMG's upgrade from 1.x makes a category a container only if it had no upload user groups**
+(`XFMG\Setup::upgrade902000010Step3()`). Every other parent becomes a *media* category, and a media
+category page lists only its own media, with its subcategories hidden under the default property.
+So on such a gallery a parent that holds nothing itself shows an empty page, and the side navigation
+is the only way to its children — the navigation this add-on shortens.
+
+One gallery of 3,343 categories, measured on 2026-12-08, had 150 parents, all media, 149 of them
+holding no media. **The fix is to convert them to containers, which is the forum's to do and not
+this add-on's**: the README should say so, and the add-on does not treat a media parent as a
+container. Converting moves the cost too: a container page counts and lists media across all its
+descendants, which for a parent of hundreds of categories is the same shape as the gallery index's
+slow count, and is to be measured before it is relied on.
 
 ## Type-ahead category search
 
@@ -185,8 +216,7 @@ letters.
 
 **Collating the column differently was considered and rejected.** `utf8mb4_unicode_520_ci` folds
 `ø`, `ł` and `đ`, but not the letters that expand — `æ`, `ß`, `œ`, `þ` — and it stops `stasfurt`
-finding *Staßfurt*, which `general_ci` allows. The Zoos add-on's session measured that on
-2026-12-08.
+finding *Staßfurt*, which `general_ci` allows. Measured on 2026-12-08.
 
 **It is the column's collation that counts, not the connection's.** A string literal takes the
 connection's collation, and on MariaDB 11.8 that defaults to `utf8mb4_uca1400_ai_ci`, which folds
@@ -355,9 +385,10 @@ and the README should say so.
 - **Whether `XF.SearchAutoComplete` exists on 2.3.0**, and its exact result format; to read from
   the 2.3.0 release before relying on it. If it does not, the floor rises or the add-on ships a
   small script.
-- **Whether a container page's body list of children is capped like the side navigation**, or
-  paginated, or left complete. Capping is the proposal; it is the page a member opens to browse
-  that container, so it is a product decision.
+- **Whether Simon agrees to leave a container page's own list complete**, under the style
+  property, rather than capping it.
+- **What a converted container page with hundreds of descendants costs**, and so whether the count
+  fix planned for the gallery index has to cover container pages in the first release.
 - **The threshold's default**, and whether it counts all categories or only those viewable.
 
 ## Testing at scale
