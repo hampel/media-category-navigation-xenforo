@@ -1,0 +1,1 @@
+Shortened category navigation and type-ahead category search for large media galleries.

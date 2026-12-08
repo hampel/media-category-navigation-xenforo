@@ -1,0 +1,9 @@
+{
+    "template": "xfmg_category_container",
+    "description": "Keep the subcategory page when paging media",
+    "execution_order": 10,
+    "enabled": true,
+    "action": "preg_replace",
+    "find": "#link=\"media/categories\" data=\"\\{\\$category\\}\" params=\"\\{\\$filters\\}\"#",
+    "replace": "link=\"media/categories\" data=\"{$category}\" params=\"{{ $hampelMcnChildPage > 1 ? {'category_page': $hampelMcnChildPage} + $filters : $filters }}\""
+}

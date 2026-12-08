@@ -8,6 +8,10 @@ parameters:
     # The add-on's own result cache; without it every add-on on the machine shares one.
     tmpDir: .phpstan.cache
 
+    # Types this add-on's own options; XenForo writes the file in development mode.
+    stubFiles:
+        - _output/option_hint.php
+
     paths:
         - .
 

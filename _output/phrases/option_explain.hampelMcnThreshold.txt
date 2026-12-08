@@ -1,0 +1,1 @@
+With fewer media categories than this, gallery pages keep the full category tree. 0 always shortens it.

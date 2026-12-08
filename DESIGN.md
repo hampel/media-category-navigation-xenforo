@@ -5,8 +5,9 @@ of its extension point. Written for the sessions building it and for anyone writ
 supplies extra search terms; *The extension point* is the section an integrating add-on needs.
 
 **Status, 2026-12-08: the design is settled against a measurement, and the extension point's
-contract is final.** No code is written yet. The questions still open are at the end, and none of
-them changes the extension point.
+contract is final.** The category map, the side navigation and the paged subcategory list are
+built; the type-ahead search, the extension point and the add-media page are not. The questions
+still open are at the end, and none of them changes the extension point.
 
 ## The problem
 
@@ -97,12 +98,15 @@ Everything the pages need that is not a displayed category comes from the map:
   `getCategoryListExtras()` does. Without this a parent in a partial tree shows only its own count,
   which for a container is 0.
 
-**`descendents`, `viewableCategories` and `albumCategories` stay `ArrayCollection`s keyed by
-category id, as stock passes them, but hold the map's rows rather than entities.** Every caller in
-XFMG 2.3.14 reads only `keys()`, and no XFMG template reads them. An add-on that reads entity
+**`categories`, `descendents`, `viewableCategories` and `albumCategories` stay `ArrayCollection`s
+keyed by category id, as stock passes them, but hold the map's rows rather than entities.** Every
+caller in XFMG 2.3.14 reads only `keys()` of the last three, nothing in XFMG reads `categories`,
+and no XFMG template reads any of them. An add-on that reads entity
 properties from them would break above the threshold; that is accepted and recorded here.
 
-**Entities are created only for the categories that are displayed**, at most a few dozen. Caching
+**Entities are created only for the categories that are displayed**, at most a few dozen. The
+map's query reads every category's permissions, viewable or not, and hands them to XenForo's
+permission cache, so those entities' permission checks ask the database nothing more. Caching
 the map per permission combination is the next step if the 22 ms matters; it would have to be
 invalidated on any category or permission change, so it is not in the first release.
 
@@ -119,11 +123,18 @@ templates render it unchanged.
   `getPathTo()` and the selected state all work without a template modification.
 - **The extras for the categories shown come from the map**, so their counts are rolled up.
 
-**What is shown:** on the gallery index, the top-level categories. On a category page, its
-ancestors, its siblings and its children. **Siblings and children are each capped**, by an option
-defaulting to 25, because a parent of 919 categories still cost 122 ms and 400 KB with only its
-children listed. The current category is always shown, and a capped list ends in a row giving the
-number not shown and pointing at the search, which is the way to the rest.
+**What is shown:** on the gallery index, the top-level categories. On a category page, the top
+level, its ancestors, its siblings and its children. The top level stays so that every other
+branch is one click away; without it a category page offered only the way back up its own branch.
+**Each of those lists is capped**, by an option defaulting to 25, because a parent of 919
+categories still cost 122 ms and 400 KB with only its children listed. A capped list is a run of
+that many around the current category, so the current category is always shown.
+
+**Each capped list is followed by a row giving the number not shown, linking to the parent**,
+whose own page lists all of its children, paged; a capped top level links to the gallery index.
+The rows come after the whole tree, not inside it, because `simple_category_list` cannot be given
+an extra item without modifying the macro; one template modification of `xfmg_gallery_wrapper`
+adds them. The type-ahead search becomes the other way to the rest once it is built.
 
 ### A container page's own list of children is paginated
 
@@ -390,10 +401,10 @@ and the README should say so.
 
 | option | default | does |
 |---|---|---|
-| category threshold | 100 | below this many categories the add-on leaves pages alone |
-| list cap | 25 | the most siblings or children listed |
+| category threshold, `hampelMcnThreshold` | 100 | below this many categories the add-on leaves pages alone; 0 always applies it |
+| list cap, `hampelMcnListCap` | 25 | the most categories listed at each level of the side navigation |
 | search results | 10 | the most results the type-ahead returns |
-| subcategories per page | 50 | the most children a container page lists on one page |
+| subcategories per page, `hampelMcnChildrenPerPage` | 50 | the most children a container page lists on one page |
 
 ## Not in scope
 
@@ -405,7 +416,9 @@ and the README should say so.
 
 - **What a converted container page with hundreds of descendants costs**, and so whether the count
   fix planned for the gallery index has to cover container pages in the first release.
-- **The threshold's default**, and whether it counts all categories or only those viewable.
+- **The threshold's default.** It counts every category, viewable or not, with one
+  `COUNT(*)` a request: that is decided, because a count of the viewable ones would need the map
+  the threshold exists to avoid.
 
 ## Testing at scale
 
@@ -413,3 +426,24 @@ A sandbox seeded with a few thousand categories under a few hundred parents, one
 several hundred children, and some categories restricted to a user group, so the map, the search
 and the neighbourhood are tested against real permission caches. The measurement on the large
 gallery that prompted this is repeated there by its own session, from a build of this add-on.
+
+`Seed/GalleryTreeSeeder.php` builds such a gallery: 3,346 categories, one parent of 900, three
+parents whose permissions give guests, members and a seeded group 3,311, 3,329 and 3,347
+viewable categories. On it, on 2026-12-08, with XenForo 2.3.14, XFMG 2.3.13 and PHP 8.3, as a
+guest, median of five warm runs:
+
+| page | stock | with the add-on |
+|---|---|---|
+| gallery index | 133 ms, 1,403 KB | 75 ms, 91 KB |
+| a region, a container of 24 | 122 ms, 1,368 KB | 62 ms, 65 KB |
+| the parent of 900 | 136 ms, 2,423 KB | 65 ms, 173 KB |
+| a leaf under it | 79 ms, 1,352 KB | 37 ms, 50 KB |
+
+That forum holds 150 media items, so its index has none of the slow count, and the machine is
+faster than production. The large gallery's own measurement is the one that decides anything.
+
+**The suite holds the add-on to stock XFMG.** `tests/Feature/CategoryListDataTest.php` builds a
+small tree in a transaction, hides a branch from the visitor, and compares the viewable ids, the
+descendants, the primary type and every rolled-up count with what XFMG's own repository computes.
+It loads XFMG as well as this add-on, because XFMG's extension of `XF\Entity\User` is what answers
+stock's permission checks.
