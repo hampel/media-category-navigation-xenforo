@@ -384,6 +384,12 @@ in its own tables. If a listener proves too slow, the table is the fallback.
 Changing any of them is a breaking change, made only in a version bump that says so in
 `CHANGELOG.md`.
 
+**`WordMatch` has a twin in Prefix Type-Ahead** (`Hampel\PrefixTypeAhead\Search\WordMatch`), copied
+so that a member gets the same matching in both add-ons without either depending on the other. Its
+`FOLD` and `SEPARATORS` tables are identical to these, and that add-on's tests pin them and run this
+add-on's fixture unchanged. **A change to the matching rule here is a change to raise there**, and
+the reverse; added at Simon's direction on 2026-12-08.
+
 ## The add-media page
 
 **Above the threshold, `Media::actionAdd()` is replaced rather than extended.** The parent loads
