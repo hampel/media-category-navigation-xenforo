@@ -78,3 +78,10 @@ php cmd.php seeder:clean mcnav-tree --force
 gallery upgraded from XenForo 1 has them. **Making or cleaning its user groups empties the forum's
 cached CSS**, which is harmless in a sandbox. This add-on had a seeder of its own until Seeder
 could nest categories and set their permissions.
+
+## No `config` or `validate` command
+
+**Decided at the first audit, 2026-12-08: the add-on has nothing for either to report.** Its four
+options are counts and a threshold, shown together on one options page; nothing runs unattended,
+since the folded titles are kept in step on every save and rebuilt only when an admin asks. Revisit
+if it gains a credential, a cron entry, or a setting whose effect cannot be seen on that page.
