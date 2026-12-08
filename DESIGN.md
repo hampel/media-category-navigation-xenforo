@@ -470,17 +470,25 @@ several hundred children, and some categories restricted to a user group, so the
 and the neighbourhood are tested against real permission caches. The measurement on the large
 gallery that prompted this is repeated there by its own session, from a build of this add-on.
 
-`Seed/GalleryTreeSeeder.php` builds such a gallery: 3,346 categories, one parent of 900, three
-parents whose permissions give guests, members and a seeded group 3,311, 3,329 and 3,347
-viewable categories. On it, on 2026-12-08, with XenForo 2.3.14, XFMG 2.3.13 and PHP 8.3, as a
-guest, median of five warm runs:
+`Hampel/Seeder`'s `MediaTree` seeder builds such a gallery; `CLAUDE.md` has the command. With
+3,347 categories, one parent of 900 and its permission rules, guests view 2,928 categories, the
+group denied a parent 3,329, and everyone else all of them; only the uploading group may add to
+its leaf. Each combination's map was checked against those rules, and both groups' members were
+checked logged in on rendered pages. On it, on 2026-12-08, with XenForo 2.3.14, XFMG 2.3.13 and
+PHP 8.3, median of five warm runs, as a guest except where marked:
 
 | page | stock | with the add-on |
 |---|---|---|
-| gallery index | 133 ms, 1,403 KB | 75 ms, 91 KB |
-| a region, a container of 24 | 122 ms, 1,368 KB | 62 ms, 65 KB |
-| the parent of 900 | 136 ms, 2,423 KB | 65 ms, 173 KB |
-| a leaf under it | 79 ms, 1,352 KB | 37 ms, 50 KB |
+| gallery index | 81 ms, 1,235 KB | 37 ms, 88 KB |
+| a region, a container | 127 ms, 1,262 KB | 64 ms, 124 KB |
+| the parent of 900 | 132 ms, 2,180 KB | 64 ms, 107 KB |
+| a leaf under it | 77 ms, 1,176 KB | 36 ms, 40 KB |
+| adding media, as an uploader | 129 ms, 4,295 KB | 33 ms, 43 KB |
+
+**Memory falls too, though the map is not small.** The parent of 900 used 50 MB against stock's
+63 MB. Of that, about 37 MB is the map: almost all of it each category's permissions, decoded and
+handed to XenForo's permission cache, where they stay for the request. A process that loads
+several combinations' maps, such as a script, holds each one.
 
 That forum holds 150 media items, so its index has none of the slow count, and the machine is
 faster than production. The large gallery's own measurement is the one that decides anything.

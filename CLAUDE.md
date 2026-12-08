@@ -56,19 +56,20 @@ with the collation of `xf_mg_category.title`.
 
 ## A gallery at scale
 
-`Seed/GalleryTreeSeeder.php` builds a gallery too large to show as one tree, for a forum with
-`Hampel/Seeder` installed: 3,346 categories under regions and parents, one parent with 900
-children, titles that need folding, and category permissions that give guests, members and a
-seeded group three different views. Run it in a sandbox, never on a shared forum, then drain the
-job queue so the permission cache is rebuilt:
+**`Hampel/Seeder` 1.1.0's `MediaTree` seeder builds a gallery too large to show as one tree**:
+3,347 categories under regions and parents, one parent with 900 children, titles that need
+folding, and category permissions that give guests, a group denied one parent, and a group with
+upload rights on one leaf different views. Run it in a sandbox, never on a shared forum, then drain
+the job queue so the permission cache is rebuilt:
 
 ```bash
-php cmd.php seeder:run Hampel/MediaCategoryNav:GalleryTree --batch=mcnav-tree
+php cmd.php seeder:run MediaTree --batch=mcnav-tree -p top=6 -p parents=140 -p leaves=2300 \
+    -p wide=900 -p parent_type=mixed -p stocked=50 -p media=3 -p denied=1 -p upload_only=1 -p guests=1
 php cmd.php xf:run-jobs
 php cmd.php seeder:clean mcnav-tree --force
 ```
 
-`-p containers=0` makes the regions and parents media categories that hold nothing, as a gallery
-upgraded from XenForo 1 has them. The docblock lists the other parameters. `build.json` removes
-`Seed/` from the release.
-
+`-p parent_type=media` makes the regions and parents media categories that hold nothing, as a
+gallery upgraded from XenForo 1 has them. **Making or cleaning its user groups empties the forum's
+cached CSS**, which is harmless in a sandbox. This add-on had a seeder of its own until Seeder
+could nest categories and set their permissions.
