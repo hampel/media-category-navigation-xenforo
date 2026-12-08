@@ -2,175 +2,275 @@
 
 How this add-on replaces the full category tree on XenForo Media Gallery pages, and the contract
 of its extension point. Written for the sessions building it and for anyone writing an add-on that
-supplies extra search terms; the extension point's section is the one an integrating add-on needs.
+supplies extra search terms; *The extension point* is the section an integrating add-on needs.
 
-**Status: draft, 2026-12-08, written before any code.** Two things are still open and change the
-build: where the cost of the stock tree actually sits (loading, permission checks or rendering),
-which a measurement on a large gallery is to settle, and the open questions at the end.
+**Status, 2026-12-08: the design is settled against a measurement, and the extension point's
+contract is final.** No code is written yet. The questions still open are at the end, and none of
+them changes the extension point.
 
 ## The problem
 
 **Stock XFMG loads and prints every category the visitor can see, on every gallery page.** That is
-harmless at a few dozen categories. At a few thousand it dominates the page: on one gallery of
-3,343 categories, measured on XF 2.3.14 on 2026-12-08, a category page took about 375 ms and 65 MB
-and produced 1.3 MB of HTML while spending under 16 ms in the database. The add-media page was a
-4.0 MB page. Members find the same tree too long to browse, so the cost buys nothing.
+harmless at a few dozen categories. At a few thousand it dominates the page and members cannot
+browse the tree anyway, so the cost buys nothing. The categories themselves are left alone; the fix
+is to navigation.
 
-The categories themselves are not the problem and are left alone. The fix is to navigation.
+## Where the cost is
+
+**Measured on 2026-12-08 on a gallery of 3,343 categories and about 830,000 media items, XF and
+XFMG 2.3.14**, guest, median of five warm runs, with a throwaway add-on that switched the stock
+paths off one at a time:
+
+| page | stock | tree loaded, not printed | neighbourhood only |
+|---|---|---|---|
+| a leaf category | 382 ms, 64.9 MB, 1,418 KB | 224 ms, 61.6 MB, 101 KB | 49 ms, 5.5 MB, 103 KB |
+| a parent of 919 categories | 367 ms, 64.9 MB | 208 ms, 61.6 MB | 122 ms, 21.7 MB, 400 KB |
+| the same, children not listed | | | 24 ms, 4.1 MB |
+| gallery index | 832 ms, 64.9 MB | 668 ms | 527 ms, 14.7 MB |
+| add media | 668 ms, 76.5 MB, 4,021 KB | 239 ms | 34 ms, 4.9 MB |
+
+**About half the cost is creating entities and half is printing them.** On the leaf category page,
+fetching every category took 117 ms and 52 MB, of which the SQL was 5 ms and the rest PHP building
+objects. Printing the side navigation took 158 ms and 1.3 MB of HTML. Permission checks were
+12 ms, building the tree 4 ms and rolling counts up the tree 20 ms.
+
+**So not printing the tree is not enough; the entities must not be created.** The ids of every
+viewable category, read in one query with no entities, took 22 ms.
+
+**The gallery index's remaining cost is not the newest-media fetch, which takes 3 ms.** It is the
+`SELECT COUNT(*)` that `Finder::total()` runs for page navigation, a full scan of the media table:
+470 ms for a guest, 550 ms for a member.
 
 ## Where stock XFMG loads the whole tree
 
 **`XFMG\ControllerPlugin\AbstractList::getCategoryListData()` is the main path.** It calls
-`getViewableCategories()`, which fetches every category joined to the visitor's permission cache
-and filters it, builds a `Tree`, and computes `getCategoryListExtras()` over all of it. The
-`xfmg_gallery_wrapper` template then renders that tree in the side navigation of every gallery page.
+`getViewableCategories()`, which fetches every category with the visitor's permission cache and
+creates an entity for each, builds a `Tree`, and computes `getCategoryListExtras()` over all of it.
+The `xfmg_gallery_wrapper` template renders that tree in the side navigation of every gallery page.
 
 | caller | page | first release |
 |---|---|---|
-| `Pub\Controller\Media::actionIndex()` | gallery index | yes |
-| `Pub\Controller\Category` (four actions) | category pages | yes |
-| `Pub\Controller\Album` (two actions) | album index and lists | yes |
-| `XF\Pub\Controller\Watched` (three actions) | watched media, albums, categories | yes, through the same plugin |
+| `Pub\Controller\Media::actionIndex()`, `actionUsers()` | gallery index, a member's media | yes |
+| `Pub\Controller\Category` actions | category pages | yes |
+| `Pub\Controller\Album` actions | album lists | yes |
+| `XF\Pub\Controller\Watched` (XFMG's extension) | watched media, albums, categories | yes, through the plugin |
 | `Pub\Controller\Media::actionAdd()` | add-media chooser | yes, separately |
-| move choosers, search forms, widgets, activity summary | moderator and option pages | no |
 
-**`getCategoryListData()` returns more than the tree, and callers depend on the rest.** The
-gallery index passes `viewableCategories->keys()` to the newest-media query, and a container
-category page passes `descendents->keys()` to its media and album queries. Those keys must stay
-correct whatever happens to the tree.
+**What `getCategoryListData()` returns besides the tree, callers depend on.** The gallery index and
+watched media pass `viewableCategories->keys()` to their media queries, and the album index and
+watched albums pass `albumCategories->keys()` and read `hasAlbumCategories`. A container category
+page passes `descendents->keys()` — every viewable descendant, not only children — to its media and
+album queries, and reads `primaryType`, worked out from the descendants' types. All of these must
+stay correct.
 
-**View permission cascades down the tree**, so a viewable category's ancestors are always viewable.
-`XFMG\Permission\CategoryPermissions` sets a child's `view` to `deny` when its parent's is denied.
-The search and the neighbourhood both rely on this: neither has to walk ancestors to check them.
+**View permission cascades down the tree.** `XFMG\Permission\CategoryPermissions` denies a child's
+`view` when its parent's is denied, and the permission cache holds the final, cascaded value. So a
+viewable category's ancestors are viewable, and one category's cached `view` is enough to decide it.
 
-## A small tree in the same shape as the full one
+### Known and deferred: the other places that load every category
 
-**Below a category-count threshold the add-on does nothing**, so a small gallery keeps stock
-behaviour. Above it, `getCategoryListData()` returns the same keys with a much smaller
-`categoryTree`, and the stock templates render it unchanged.
+These also call `getViewableCategories()` or build the full tree. They are not on the pages the
+first release fixes, and keep stock behaviour:
+
+- the media and album move choosers, and inline moderation's move;
+- the media and album search forms;
+- the media and album slider widgets;
+- **`XFMG\Listener::appPubStartEnd()`**, which loads every viewable category on any forum page for a
+  member, at most once every five minutes per session, when the `xfmgUnviewedCounter` option is on.
+  It needs only the ids, so it is the cheapest of these to fix later and worth doing second.
+
+## A category map without entities
+
+**Above a category-count threshold, the add-on reads one lightweight map of every category instead
+of creating entities.** It is a single query over `xf_mg_category` — id, parent, `lft`, `rgt`,
+type and the three counts, as plain arrays — joined to the visitor's rows in
+`xf_permission_cache_content`, whose JSON is decoded to keep the categories with `view` granted.
+That is the 22 ms query above, with a few more columns.
+
+Everything the pages need that is not a displayed category comes from the map:
+
+- **`viewableCategories`** and **`albumCategories`**, for the media and album queries: the viewable
+  ids of media and album categories, and of album categories alone;
+- **`descendents`**, for a container's media query: viewable ids between its `lft` and `rgt`;
+- **`primaryType`**: the descendants' types, counted as stock counts them;
+- **counts rolled up to a parent**: summed over its viewable descendants, as
+  `getCategoryListExtras()` does. Without this a parent in a partial tree shows only its own count,
+  which for a container is 0.
+
+**`descendents`, `viewableCategories` and `albumCategories` stay `ArrayCollection`s keyed by
+category id, as stock passes them, but hold the map's rows rather than entities.** Every caller in
+XFMG 2.3.14 reads only `keys()`, and no XFMG template reads them. An add-on that reads entity
+properties from them would break above the threshold; that is accepted and recorded here.
+
+**Entities are created only for the categories that are displayed**, at most a few dozen. Caching
+the map per permission combination is the next step if the 22 ms matters; it would have to be
+invalidated on any category or permission change, so it is not in the first release.
+
+## The side navigation: a small tree in the same shape as the full one
+
+**Below the threshold the add-on does nothing**, so a small gallery keeps stock behaviour. Above
+it, `getCategoryListData()` returns the same keys with a small `categoryTree`, and the stock
+templates render it unchanged.
 
 - **XenForo cannot extend an abstract class**, because a class extension applies to the class name
-  that is resolved. So the add-on extends `XFMG\ControllerPlugin\MediaList` and `AlbumList`, the
-  two concrete plugins, with one shared trait.
+  that is resolved. The add-on extends `XFMG\ControllerPlugin\MediaList` and `AlbumList`, the two
+  concrete plugins, with one shared trait.
 - **The tree is a real `XF\Tree` of the categories shown**, so `simple_category_list`,
   `getPathTo()` and the selected state all work without a template modification.
-- **`descendents` comes from a subtree query**, `getViewableCategories($category)`, rather than from
-  filtering every category. Its keys are unchanged.
+- **The extras for the categories shown come from the map**, so their counts are rolled up.
 
-### The neighbourhood
+**What is shown:** on the gallery index, the top-level categories. On a category page, its
+ancestors, its siblings and its children. **Siblings and children are each capped**, by an option
+defaulting to 25, because a parent of 919 categories still cost 122 ms and 400 KB with only its
+children listed. The current category is always shown, and a capped list ends in a row giving the
+number not shown and pointing at the search, which is the way to the rest.
 
-On a category page: the chain of ancestors, the current category's siblings, and its children.
-On the gallery index: the top-level categories. Each list is capped by an option, the current
-category is always in it, and a capped list ends in a row that points at the search.
-
-### `viewableCategories` is the part the measurement decides
-
-**The gallery index needs the id of every category the visitor may view**, and that is the cost
-the smaller tree does not remove. Three ways to get it, in order of preference:
-
-1. **ids alone, without hydrating entities** — read the visitor's permission combination's
-   category rows and keep the ids whose `view` is granted;
-2. **cache those ids per permission combination**, invalidated when categories or permissions
-   change;
-3. **change the newest-media query itself**, which is the fourth surface below.
-
-Which is needed depends on whether the 65 MB is entities, permission checks or rendering. The
-measurement is due from the session with the large gallery, and this section will be rewritten when
-it arrives.
+**The body of a container category page lists its children too** (`descendentTree`), and stock
+lists them all. Capping it the same way is the default proposal; see the open questions.
 
 ## Type-ahead category search
 
 **One endpoint, two modes.** `view` returns categories the visitor may view; `add` returns those
-they may add media to. The query is trimmed and must be at least two characters.
+they may add media to. Results carry the title, the breadcrumb from the category's cached
+`breadcrumb_data` so that two categories with the same title can be told apart, the name that
+matched where it was not the title, and the link: the category in `view` mode,
+`media/categories/<id>/add` in `add` mode.
 
-- **Matching is on the title**, prefix matches ranked above matches inside a word. A candidate set
-  larger than the result limit is fetched with the visitor's permission cache joined, filtered by
-  `canView()` or `canAddMedia()`, and cut to the limit. A visitor who can see few of the matches
-  may get fewer results than the limit; that is accepted rather than paged.
-- **Each result carries its breadcrumb**, from the category's cached `breadcrumb_data`, so two
-  categories with the same title can be told apart. A result found through an extra term shows
-  that term.
-- **The front end is core's `XF.SearchAutoComplete`**, which posts its form to a URL and opens the
-  chosen result's link. If it holds on the 2.3.0 floor, the add-on ships no JavaScript of its own.
-- **It appears in two places:** above the category list in the gallery side navigation, by a
-  template modification on `xfmg_gallery_wrapper`, and on the add-media page.
+### Matching is by the start of any word
+
+**Each word of the query must match the start of some word in the name, in any order.** `safari`
+finds *San Diego Zoo Safari Park*, as does `zoo saf`; `afari` does not. Matching is case-insensitive
+and, through the database collation, accent-insensitive. A query is trimmed, split on whitespace,
+and must have at least two characters.
+
+**Results are ranked:** names that begin with the query first, then other word matches; within
+each, the shorter name first, then alphabetically. A title match and an extra-term match for the
+same category count once, as the better of the two.
+
+**For titles, this is a scan, and that is fine at this scale.** `title LIKE '%word%'` for each word
+over a few thousand rows costs about a millisecond; the word-start test is then applied in PHP.
+A gallery with tens of thousands of categories would want a word table, which is not built until
+one exists.
+
+### The front end
+
+**Core's `XF.SearchAutoComplete`**, which posts its form to a URL and opens the chosen result's
+link, so the add-on ships no JavaScript of its own if it holds on the 2.3.0 floor. It appears above
+the category list in the gallery side navigation, by a template modification on
+`xfmg_gallery_wrapper`, and on the add-media page.
 
 ## The extension point: extra search terms from another add-on
 
 **A code event, fired once per search, lets another add-on match the query against its own names
-for categories.** The add-on works with nothing answering it; then only titles are searched.
+for categories** — a former name, an alternative spelling. With nothing answering it, only titles
+are searched.
 
-Proposed name `hampel_media_category_search_terms`, with this signature:
+The event is `hampel_media_category_search_terms`, with no hint. A listener has this signature:
 
 ```php
-public static function searchTerms(string $query, int $limit, array &$matches): void
+public static function searchTerms(string $query, array $words, int $limit, array &$matches): void
 ```
 
-- **`$query`** is what the visitor typed, trimmed, at least two characters. Match it however suits
-  the data; a case-insensitive prefix or substring match is what the title search does.
+- **`$query`** is what the visitor typed, trimmed, at least two characters.
+- **`$words`** is the query split on whitespace, each word lower-cased, in the visitor's order.
+  Match these, not `$query`.
 - **`$limit`** is the most matches the add-on will use. Add no more than that.
 - **`$matches`** is keyed by category id. Add `$matches[$categoryId] = 'the name that matched'`.
-  A category already present keeps its first entry, so a listener need not check.
+  An entry already present is kept, so a listener need not check for one.
 
-What a listener may rely on, and what it must not do:
+### A listener matches the way titles are matched
 
-- **Do not check permissions.** This add-on loads every returned id with the visitor's permission
-  cache and drops what they may not see or add to. An id that does not exist is dropped silently.
+**Every word must match the start of some word in the name, in any order**, as in *Matching is by
+the start of any word* above, so that results from titles and from a listener behave alike. A plain
+`LIKE 'query%'` is not enough: it finds a name by its first word only.
+
+How to do that cheaply depends on how many names there are:
+
+| names | do this |
+|---|---|
+| up to about ten thousand | `name LIKE '%word%'` for each word, then confirm each match starts a word, in PHP |
+| more | a table of `(word, category_id, name)`, one row per word of each name, indexed on `word`, searched with `word LIKE 'w%'` for each query word |
+
+**A `FULLTEXT` index is not recommended**, though it looks like the obvious tool: InnoDB ignores
+words shorter than its minimum token size, three characters by default, and drops stopwords, so
+short words and common words would not match the way titles do.
+
+### What a listener may rely on, and must not do
+
+- **Do not check permissions.** The add-on loads every returned id with the visitor's permission
+  cache and drops what they may not view, or in `add` mode may not add to. An id that does not
+  exist is dropped silently.
 - **Keep it cheap.** It runs on every search request, which the front end sends as the visitor
-  types. An indexed lookup on a terms table is the expected shape; a scan is not.
+  types.
 - **Return names, not markup.** The name is escaped when it is shown.
-- **Answer for categories, not for other content.** Mapping one's own records to categories is the
-  listener's job, since only it knows which category owns what.
+- **Answer for categories.** Mapping one's own records to categories is the listener's job, since
+  only it knows which category owns what.
 
-**Query time was chosen over a terms table this add-on would own.** A table filled by other add-ons
-would make one query of every search, but each of them would then have to keep it in step through
-every rename and delete, and it would need a rebuild job. A query-time event leaves each add-on's
-names in its own tables. If a listener proves too slow on the hot path, the table is the fallback.
+**Query time was chosen over a terms table this add-on would own.** A shared table would make one
+query of every search, but each add-on filling it would have to keep it in step through every
+rename and delete, and it would need a rebuild job. A query-time event leaves each add-on's names
+in its own tables. If a listener proves too slow, the table is the fallback.
+
+**The name, signature and matching rule are a public contract.** Changing any of them is a breaking
+change, made only in a version bump that says so in `CHANGELOG.md`.
 
 ## The add-media page
 
-**Above the threshold, `Media::actionAdd()` is replaced rather than extended.** The parent builds
-the full tree with add permissions before anything can intervene, so calling it would keep the
-cost this add-on exists to remove. That is a departure from the resource standards' "call the
-parent", made for that reason. Below the threshold the parent runs as normal.
+**Above the threshold, `Media::actionAdd()` is replaced rather than extended.** The parent loads
+every category before anything can intervene, and prints the tree twice — in the side navigation
+and in the chooser — so calling it would keep the cost this add-on exists to remove. That departs
+from the resource standards' "call the parent", for that reason. Below the threshold the parent
+runs as normal.
 
 The replacement keeps the stock album choices — create a personal album, add to an existing one —
-and swaps the category list for the type-ahead in `add` mode, whose results link to
-`media/categories/<id>/add`. Whether that page also loads the full tree is still to check.
+gives the side navigation the gallery index's small tree, and swaps the category chooser for the
+type-ahead in `add` mode. Whether a visitor may add to any category at all, which stock decides by
+filtering the whole tree, comes from the map and the permission cache instead.
 
-## The gallery index's newest-media query
+## The gallery index's count query
 
-**Second release, not first.** The stock query is the newest media with `category_id` in every
-viewable category, which scans `xf_mg_media_item` on a large gallery. The fix depends on the same
-measurement as `viewableCategories`; a cached list of newest media per permission combination is
-the likely shape.
+**Second release, not first.** The fix is to the `COUNT(*)` behind page navigation, not to the id
+list. Measured in SQL alone on the same gallery:
+
+| change | count query |
+|---|---|
+| none | 470 ms |
+| `category_id > 0` in place of the list of 3,342 ids | about 340 ms |
+| XFMG's own `xfmgMediaIndexLimit` at 30 days, with `category_id > 0` | 7 ms |
+
+**Dropping the id list is exact only for a visitor who can view every category**, which the map
+answers cheaply; for anyone else it is the list or nothing. The candidates are that substitution,
+caching the total per permission combination for a few minutes, and paging without a total. An
+index has not been tested. `xfmgMediaIndexLimit` is a stock option an administrator can set today,
+and the README should say so.
 
 ## Options
 
 | option | default | does |
 |---|---|---|
 | category threshold | 100 | below this many categories the add-on leaves pages alone |
-| neighbourhood cap | 25 | the most siblings or children listed |
+| list cap | 25 | the most siblings or children listed |
 | search results | 10 | the most results the type-ahead returns |
 
 ## Not in scope
 
 - thread prefix choosers, which are core XenForo and a different surface;
 - anything that restructures, renames or migrates categories;
-- the moderator move choosers, search forms, widgets and activity summary options, which keep the
-  stock tree in the first release.
+- the places listed under *Known and deferred*, in the first release.
 
 ## Open questions
 
-- **Where the stock cost sits**, which decides how `viewableCategories` is built.
 - **Whether `XF.SearchAutoComplete` exists on 2.3.0**, and its exact result format; to read from
-  the 2.3.0 release before relying on it.
+  the 2.3.0 release before relying on it. If it does not, the floor rises or the add-on ships a
+  small script.
+- **Whether a container page's body list of children is capped like the side navigation**, or
+  paginated, or left complete. Capping is the proposal; it is the page a member opens to browse
+  that container, so it is a product decision.
 - **The threshold's default**, and whether it counts all categories or only those viewable.
-- **The event's name.**
 
 ## Testing at scale
 
-A sandbox seeded with a few thousand categories under a few hundred parents, some restricted to a
-user group, so the search and the neighbourhood are tested against real permission caches. The
-measurement against the large gallery that prompted this is repeated there by its own session,
-from a build of this add-on.
+A sandbox seeded with a few thousand categories under a few hundred parents, one parent with
+several hundred children, and some categories restricted to a user group, so the map, the search
+and the neighbourhood are tested against real permission caches. The measurement on the large
+gallery that prompted this is repeated there by its own session, from a build of this add-on.
