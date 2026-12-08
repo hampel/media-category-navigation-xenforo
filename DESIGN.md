@@ -5,8 +5,8 @@ of its extension point. Written for the sessions building it and for anyone writ
 supplies extra search terms; *The extension point* is the section an integrating add-on needs.
 
 **Status, 2026-12-08: the design is settled against a measurement, and the extension point's
-contract is final.** The category map, the side navigation and the paged subcategory list are
-built; the type-ahead search, the extension point and the add-media page are not. The questions
+contract is final.** The category map, the side navigation, the paged subcategory list, the
+type-ahead search and the extension point are built; the add-media page is not. The questions
 still open are at the end, and none of them changes the extension point.
 
 ## The problem
@@ -188,11 +188,11 @@ slow count, and is to be measured before it is relied on.
 
 ## Type-ahead category search
 
-**One endpoint, two modes.** `view` returns categories the visitor may view; `add` returns those
-they may add media to. Results carry the title, the breadcrumb from the category's cached
-`breadcrumb_data` so that two categories with the same title can be told apart, the name that
-matched where it was not the title, and the link: the category in `view` mode,
-`media/categories/<id>/add` in `add` mode.
+**One endpoint, `media/category-search`, two modes.** `view` returns categories the visitor may
+view; `add` returns those they may add media to, never a container, and nothing to a guest.
+Results carry the title, the breadcrumb from the category's cached `breadcrumb_data` so that two
+categories with the same title can be told apart, the name that matched where it was not the
+title, and the link: the category in `view` mode, `media/categories/<id>/add` in `add` mode.
 
 ### Matching is by the start of any word, in SQL
 
@@ -237,9 +237,10 @@ costs too much for a search sent on every keystroke. Measured over 5,000 names o
 | `foldSql()` merged into the outer query, re-evaluated for every `LIKE` | 40 to 50 ms |
 
 The column, `hampel_mcn_title_folded`, is set from the title when a category is saved, by an
-extension of `XFMG\Entity\Category`, filled for every category on install, and rebuilt by a job
-that can be run again. Uninstall drops it. It is wider than the title, since `æ` becomes two
-letters.
+extension of `XFMG\Entity\Category`, filled for every category by the second install step rather
+than a queued job, so search works the moment the add-on is installed, and rebuilt by the job
+`Hampel\MediaCategoryNav:FoldTitles`, offered under *Rebuild caches*. Uninstall drops it. It is
+wider than the title, 200 characters to the title's 100, since `æ` becomes two letters.
 
 **Collating the column differently was considered and rejected.** `utf8mb4_unicode_520_ci` folds
 `ø`, `ł` and `đ`, but not the letters that expand — `æ`, `ß`, `œ`, `þ` — and it stops `stasfurt`
@@ -250,6 +251,15 @@ connection's collation, and on MariaDB 11.8 that defaults to `utf8mb4_uca1400_ai
 more. Compared with a column, the column's collation wins, so the search is right; but a test
 written against literals in a derived table would test the wrong thing, and this add-on's own tests
 use a temporary table with the title column's collation for that reason.
+
+**The search reads permissions with the titles.** Matching titles are read in ranking order with
+the visitor's permission cache row joined, in batches of three times the result limit, until the
+limit is filled with ones the visitor may view; a gallery whose best matches are mostly hidden
+costs another batch, not a wrong answer. The categories kept are then loaded as entities and
+checked with `canView()`, or `canAddMedia()` in `add` mode, which also catches an album category
+the visitor may not create albums in. On the seeded gallery of 3,347 categories, a two-letter
+query matching hundreds of titles took 4 to 7 ms for the whole request, median of five, on
+2026-12-08.
 
 ### Ranking
 
@@ -268,9 +278,16 @@ link, so the add-on ships no JavaScript of its own. It is in 2.3.0 Patch 2, the 
 archived here, and its code is identical there and in 2.3.14 (checked 2026-12-08). The endpoint
 answers as core's search does: `results`, each with `id`, `type`, `text`, `url`, `iconHtml` and
 `desc`, and `q`. The breadcrumb, and the name that matched where it was not the title, go in
-`desc`. The handler highlights the start of each typed word itself. It appears above
-the category list in the gallery side navigation, by a template modification on
-`xfmg_gallery_wrapper`, and on the add-media page.
+`desc`, and the category's parents go in `type`, where core puts the content type, which would
+say *Category* on every row; a top-level category shows *Category* there. The handler highlights
+the start of each typed word itself. It appears above the category list in the gallery side
+navigation, by a template modification on `xfmg_gallery_wrapper`, wherever the shortened
+navigation does, and will appear on the add-media page.
+
+**The script posts the form with the visitor's CSRF token, as core's search does, and a JSON
+request without one is refused.** The same form submitted by pressing Enter, with no result
+chosen, is a `GET` and renders a page of results, which is also what a visitor without
+JavaScript gets.
 
 ## The extension point: extra search terms from another add-on
 
@@ -403,7 +420,7 @@ and the README should say so.
 |---|---|---|
 | category threshold, `hampelMcnThreshold` | 100 | below this many categories the add-on leaves pages alone; 0 always applies it |
 | list cap, `hampelMcnListCap` | 25 | the most categories listed at each level of the side navigation |
-| search results | 10 | the most results the type-ahead returns |
+| search results, `hampelMcnSearchResults` | 10 | the most results the type-ahead returns |
 | subcategories per page, `hampelMcnChildrenPerPage` | 50 | the most children a container page lists on one page |
 
 ## Not in scope

@@ -1,0 +1,11 @@
+{
+    "route_type": "public",
+    "route_prefix": "media",
+    "sub_name": "category-search",
+    "format": "category-search/",
+    "build_class": "",
+    "build_method": "",
+    "controller": "Hampel\\MediaCategoryNav\\Pub\\Controller\\CategorySearch",
+    "context": "",
+    "action_prefix": ""
+}

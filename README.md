@@ -19,6 +19,12 @@ category when adding media.
 - **The side navigation lists a neighbourhood**: the top level, the current category's parents,
   its siblings and its subcategories, each list cut to a run around the current category, with a
   count of the rest linking to their parent.
+- **A search box above the navigation finds a category as you type.** Each word typed must start
+  a word of the title, in any order, so `zoo saf` finds *San Diego Zoo Safari Park*. Letters such
+  as `ø`, `æ`, `ł` and `ß` are found by their plain spellings, `kobenhavn` finding *København*.
+  Results show each category's parents, so two categories with one title can be told apart, and
+  only categories the visitor may view are listed. Pressing Enter without choosing a result opens
+  a page of results, which also works without JavaScript.
 - **A category's own list of subcategories is paged**, separately from the media below it.
 - **Neither is built from every category.** The pages read one list of category ids and counts and
   create only the categories they display, which is where most of the time went.
@@ -35,6 +41,13 @@ Under *Media category navigation* in the control panel's options:
 | Category threshold | 100 | with fewer categories than this, pages keep the full tree; 0 always shortens it |
 | Categories listed per level | 25 | the most siblings, or subcategories, in the navigation |
 | Subcategories per page | 50 | the most subcategories a category page lists at once |
+| Category search results | 10 | the most categories the search box lists |
+
+## Rebuilding the search
+
+**Search matches a copy of each title kept in its own column**, set whenever a category is saved.
+If titles are ever changed directly in the database, rebuild it with *Media category folded
+titles* under *Tools > Rebuild caches*.
 
 ## A gallery upgraded from XenForo 1
 
@@ -45,8 +58,22 @@ A container's page lists its subcategories and the media below them.
 
 ## Extra search terms
 
-Another add-on can supply additional names for a category — an old name, an alternative spelling —
-by listening to a code event. `DESIGN.md` describes the contract.
+**Another add-on can supply more names for a category**, such as a former name or another
+spelling, by listening to the `hampel_media_category_search_terms` code event. It fires once a
+search:
+
+```php
+public static function searchTerms(string $query, array $words, int $limit, array &$matches): void
+```
+
+- Add at most `$limit` entries to `$matches`, keyed by category id, each with the name that
+  matched, and keep any already there: `$matches[$categoryId] ??= $name;`.
+- Match `$words` with `Hampel\MediaCategoryNav\Search\WordMatch::condition($column, $words)` and
+  order with `WordMatch::order($column, $query)`, so names are found and ranked as titles are.
+- Do not check permissions. Categories the visitor may not view are dropped afterwards.
+
+The event's description in the control panel has a complete example. `DESIGN.md`, in the source
+repository rather than the release, has the full contract and the reasoning behind it.
 
 ## Licence
 

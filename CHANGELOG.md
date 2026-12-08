@@ -6,4 +6,10 @@
 - above a category threshold, gallery pages read one map of the visitor's viewable categories
   instead of creating every category, and list a neighbourhood in the side navigation
 - a category's own list of subcategories is paged, separately from its media
-- options: category threshold, categories listed per level, subcategories per page
+- a type-ahead category search above the side navigation, matching the start of any word of a
+  title, with letters such as `ø`, `æ`, `ł` and `ß` found by their plain spellings, and a page of
+  results for a search submitted without choosing one
+- the `hampel_media_category_search_terms` code event, for another add-on to supply more names
+  for categories, and `Search\WordMatch`, its helper for matching them as titles are matched
+- options: category threshold, categories listed per level, subcategories per page, category
+  search results

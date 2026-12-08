@@ -1,0 +1,9 @@
+{
+    "template": "tools_rebuild",
+    "description": "Rebuild the folded titles that category search matches",
+    "execution_order": 10,
+    "enabled": true,
+    "action": "preg_replace",
+    "find": "#<!--\\[XF:rebuild_bottom\\]-->#",
+    "replace": "<xf:macro id=\"rebuild_job\"\n\targ-header=\"{{ phrase('hampel_mcn_folded_titles') }}\"\n\targ-job=\"Hampel\\MediaCategoryNav:FoldTitles\" />\n$0\n"
+}

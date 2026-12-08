@@ -30,7 +30,8 @@ use XFMG\Entity\Category;
  *     hampelMcnMore: list<array{parent: Category|null, count: int}>,
  *     hampelMcnChildPage: int,
  *     hampelMcnChildPerPage: int,
- *     hampelMcnChildTotal: int
+ *     hampelMcnChildTotal: int,
+ *     hampelMcnSearch: bool
  * }
  */
 class CategoryListData
@@ -132,6 +133,7 @@ class CategoryListData
 			'hampelMcnChildPage' => $childPage,
 			'hampelMcnChildPerPage' => $this->childrenPerPage,
 			'hampelMcnChildTotal' => $category ? $childTotal : 0,
+			'hampelMcnSearch' => true,
 		];
 	}
 

@@ -1,0 +1,57 @@
+<xf:title>{{ phrase('hampel_mcn_search_categories') }}</xf:title>
+
+<xf:breadcrumb href="{{ link('media') }}">{{ phrase('xfmg_media') }}</xf:breadcrumb>
+
+<div class="block">
+	<form action="{{ link('media/category-search') }}" method="get" class="block-container">
+		<div class="block-body">
+			<div class="block-row">
+				<div class="inputGroup">
+					<xf:textbox name="q" value="{$q}" type="search"
+						placeholder="{{ phrase('hampel_mcn_find_a_category') }}"
+						aria-label="{{ phrase('hampel_mcn_search_categories') }}"
+						autofocus="autofocus" />
+					<span class="inputGroup-splitter"></span>
+					<xf:button type="submit" icon="search" />
+				</div>
+				<xf:if is="$mode == 'add'">
+					<input type="hidden" name="mode" value="add" />
+				</xf:if>
+			</div>
+		</div>
+	</form>
+</div>
+
+<xf:if is="$results is not empty">
+	<div class="block">
+		<div class="block-container">
+			<ul class="block-body listPlain">
+				<xf:foreach loop="$results" value="$result">
+					<li class="block-row block-row--separated">
+						<div class="contentRow">
+							<div class="contentRow-main">
+								<h3 class="contentRow-title">
+									<a href="{{ $mode == 'add' ? link('media/categories/add', $result.category) : link('media/categories', $result.category) }}">{$result.category.title}</a>
+								</h3>
+								<div class="contentRow-minor contentRow-minor--hideLinks">
+									<ul class="listInline listInline--bullet">
+										<xf:if is="$result.category.breadcrumb_data is not empty">
+											<li><xf:foreach loop="$result.category.breadcrumb_data" value="$crumb" i="$i"><xf:if is="$i > 1"> › </xf:if>{$crumb.title}</xf:foreach></li>
+										</xf:if>
+										<xf:if is="$result.alias">
+											<li>{{ phrase('hampel_mcn_found_as_x', {'name': $result.name}) }}</li>
+										</xf:if>
+									</ul>
+								</div>
+							</div>
+						</div>
+					</li>
+				</xf:foreach>
+			</ul>
+		</div>
+	</div>
+<xf:elseif is="$searched" />
+	<div class="blockMessage">{{ phrase('hampel_mcn_no_categories_matched') }}</div>
+<xf:elseif is="$q !== ''" />
+	<div class="blockMessage">{{ phrase('hampel_mcn_enter_at_least_x_characters', {'count': 2}) }}</div>
+</xf:if>

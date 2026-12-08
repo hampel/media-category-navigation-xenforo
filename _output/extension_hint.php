@@ -13,3 +13,8 @@ namespace Hampel\MediaCategoryNav\XFMG\ControllerPlugin
 	class XFCP_AlbumList extends \XFMG\ControllerPlugin\AlbumList {}
 	class XFCP_MediaList extends \XFMG\ControllerPlugin\MediaList {}
 }
+
+namespace Hampel\MediaCategoryNav\XFMG\Entity
+{
+	class XFCP_Category extends \XFMG\Entity\Category {}
+}
