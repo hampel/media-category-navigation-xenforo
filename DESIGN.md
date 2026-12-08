@@ -136,21 +136,37 @@ they may add media to. Results carry the title, the breadcrumb from the category
 matched where it was not the title, and the link: the category in `view` mode,
 `media/categories/<id>/add` in `add` mode.
 
-### Matching is by the start of any word
+### Matching is by the start of any word, decided by the database
 
 **Each word of the query must match the start of some word in the name, in any order.** `safari`
-finds *San Diego Zoo Safari Park*, as does `zoo saf`; `afari` does not. Matching is case-insensitive
-and, through the database collation, accent-insensitive. A query is trimmed, split on whitespace,
-and must have at least two characters.
+finds *San Diego Zoo Safari Park*, as does `zoo saf`; `afari` does not. A query is trimmed, split
+on whitespace, and must have at least two characters.
+
+**The whole test runs in SQL, so the column's collation decides what counts as equal**, for titles
+and for listeners alike. There is no folding in PHP to keep in step with it. For each query word
+the condition is the column beginning with the word, or containing it straight after a word
+separator: a space, a hyphen, an opening parenthesis, a slash, a full stop, a straight or curly
+apostrophe, or a double quote. A word after any other punctuation is not found; that is accepted.
+
+**What the collation folds is narrower than it looks.** Tested on MariaDB 11.8 with
+`utf8mb4_general_ci`, the collation of XenForo's tables, on 2026-12-08:
+
+| folded | not folded |
+|---|---|
+| case, in every script tested; accents that decompose to a base letter and a mark (`ó`, `é`, `ï`); `ß` as `s`; dotless `ı` as `i`; `Ё` as `Е` | `ø` and `o`, so `kobenhavn` does not find *København*; `ł`, `æ`, `đ`, `þ`, `œ` |
+
+Under another collation the answer changes, which is the point of leaving it to the database: a
+title and a listener's name on the same collation are always folded the same way.
 
 **Results are ranked:** names that begin with the query first, then other word matches; within
-each, the shorter name first, then alphabetically. A title match and an extra-term match for the
-same category count once, as the better of the two.
+each, the shorter name first, then alphabetically. A category found by its title and by a listener
+is shown once, as the title match. The add-on ranks the merged set itself, folding in PHP with
+`mb_strtolower()` and, where the intl extension is present, accents stripped; a disagreement with
+the collation there changes only the order of results, never which are found.
 
-**For titles, this is a scan, and that is fine at this scale.** `title LIKE '%word%'` for each word
-over a few thousand rows costs about a millisecond; the word-start test is then applied in PHP.
-A gallery with tens of thousands of categories would want a word table, which is not built until
-one exists.
+**For titles, this is a scan, and that is fine at this scale.** The condition over a few thousand
+rows costs about a millisecond. A gallery with tens of thousands of categories would want a word
+table, which is not built until one exists.
 
 ### The front end
 
@@ -175,25 +191,56 @@ public static function searchTerms(string $query, array $words, int $limit, arra
 - **`$words`** is the query split on whitespace, each word lower-cased, in the visitor's order.
   Match these, not `$query`.
 - **`$limit`** is the most matches the add-on will use. Add no more than that.
-- **`$matches`** is keyed by category id. Add `$matches[$categoryId] = 'the name that matched'`.
-  An entry already present is kept, so a listener need not check for one.
+- **`$matches`** is keyed by category id, and **starts empty**: title matches are kept apart and
+  merged over it afterwards. Add with `$matches[$categoryId] ??= 'the name that matched';`, so
+  that when two listeners name the same category the first one's name stands.
 
-### A listener matches the way titles are matched
+### A listener matches with the add-on's own helper
 
-**Every word must match the start of some word in the name, in any order**, as in *Matching is by
-the start of any word* above, so that results from titles and from a listener behave alike. A plain
-`LIKE 'query%'` is not enough: it finds a name by its first word only.
+**`Hampel\MediaCategoryNav\Search\WordMatch` builds the SQL that title search uses, and is part of
+the contract**, so a listener finds and orders names exactly as titles are found and ordered:
 
-How to do that cheaply depends on how many names there are:
+```php
+use Hampel\MediaCategoryNav\Search\WordMatch;
 
-| names | do this |
-|---|---|
-| up to about ten thousand | `name LIKE '%word%'` for each word, then confirm each match starts a word, in PHP |
-| more | a table of `(word, category_id, name)`, one row per word of each name, indexed on `word`, searched with `word LIKE 'w%'` for each query word |
+public static function searchTerms(string $query, array $words, int $limit, array &$matches): void
+{
+    $rows = \XF::db()->fetchAll('
+        SELECT category_id, name
+        FROM xf_vendor_names
+        WHERE ' . WordMatch::condition('name', $words) . '
+        ORDER BY ' . WordMatch::order('name', $query) . '
+        LIMIT ' . (int) $limit
+    );
 
-**A `FULLTEXT` index is not recommended**, though it looks like the obvious tool: InnoDB ignores
-words shorter than its minimum token size, three characters by default, and drops stopwords, so
-short words and common words would not match the way titles do.
+    foreach ($rows AS $row)
+    {
+        $matches[$row['category_id']] ??= $row['name'];
+    }
+}
+```
+
+- **`WordMatch::condition(string $column, array $words): string`** returns a `WHERE` fragment
+  requiring every word to start a word in `$column`. The words are escaped for `LIKE` and quoted
+  inside it.
+- **`WordMatch::order(string $column, string $query): string`** returns an `ORDER BY` fragment in
+  the ranking order above, so that the `$limit` a listener keeps are the ones the add-on would
+  have ranked highest.
+- **`$column` is written into the SQL as given.** Pass a column name from your own code, never
+  anything from the request.
+
+**Calling it needs no dependency.** The event fires only when this add-on is installed, so code
+inside the listener can use its classes without the listening add-on requiring it.
+
+**Keep the names on the same collation as `xf_mg_category.title`**, `utf8mb4_general_ci` on a
+standard install, so that the two sources fold alike.
+
+**At scale the condition is a scan.** It is a millisecond or two at a few thousand names. Past
+tens of thousands, keep a table of `(word, category_id, name)`, one row per word of each name, and
+search it with `word LIKE 'w%'` on an index; the condition is then not needed. **A `FULLTEXT`
+index is not recommended**, though it looks like the obvious tool: InnoDB ignores words shorter
+than its minimum token size, three characters by default, and drops stopwords, so short words and
+common words would not match the way titles do.
 
 ### What a listener may rely on, and must not do
 
@@ -211,8 +258,8 @@ query of every search, but each add-on filling it would have to keep it in step 
 rename and delete, and it would need a rebuild job. A query-time event leaves each add-on's names
 in its own tables. If a listener proves too slow, the table is the fallback.
 
-**The name, signature and matching rule are a public contract.** Changing any of them is a breaking
-change, made only in a version bump that says so in `CHANGELOG.md`.
+**The name, signature, matching rule and the `WordMatch` methods are a public contract.** Changing
+any of them is a breaking change, made only in a version bump that says so in `CHANGELOG.md`.
 
 ## The add-media page
 
