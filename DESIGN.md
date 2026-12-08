@@ -395,7 +395,7 @@ Changing any of them is a breaking change, made only in a version bump that says
 so that a member gets the same matching in both add-ons without either depending on the other. Its
 `FOLD` and `SEPARATORS` tables are identical to these, and that add-on's tests pin them and run this
 add-on's fixture unchanged. **A change to the matching rule here is a change to raise there**, and
-the reverse; added at Simon's direction on 2026-12-08.
+the reverse.
 
 ## The add-media page
 
