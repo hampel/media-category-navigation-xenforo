@@ -74,6 +74,12 @@ vendor/bin/phpstan analyse -c phpstan.floor.neon  # syntax at the PHP 7.2 floor
   with the working copy mounted read-only. There it needs `-d memory_limit=1G` and a
   `--cache-directory` outside the mount, and has passed with nothing skipped, as it does on a
   development forum. `CLAUDE.md`, *A gallery at scale*, has the seeding command.
+- **The release zip has run on XenForo and XFMG 2.3.0 Patch 2, the declared floor**, on PHP 8.1,
+  for 1.0.0a2 on 2026-12-08: installed from the zip with development mode off, then the gallery
+  seeded, every page above loaded as a guest and as a member, the search, adding media, the
+  rebuild, both sides of the threshold, the seeding cleaned and the add-on uninstalled, with the
+  column dropped and the error log empty throughout. Repeat it for a release that changes a
+  template modification or the replaced `actionAdd()`.
 - **The template modifications' find strings**, counted against `templates.xml` in each XFMG
   release zip from 2.1.9 to 2.3.13, match the same number of times from 2.3.0 Patch 2 on.
 
@@ -84,8 +90,6 @@ vendor/bin/phpstan analyse -c phpstan.floor.neon  # syntax at the PHP 7.2 floor
   Enter without choosing should open the page of results. Check the same with JavaScript off.
 - **How the pages look on a real style**: the short navigation and its "more" counts, the paged
   subcategory list beside paged media, and the add-media chooser with its album choices.
-- **The release zip on XenForo and XFMG 2.3.0 Patch 2**, the declared floor: install, the pages
-  above, the search, adding media, and uninstall, with the error log checked. Not yet run.
 - **A gallery upgraded from XenForo 1**, whose parent categories are media categories rather than
   containers. The README says what the add-on does there; seed one with
   `-p parent_type=media` and look at a parent's page.
