@@ -15,3 +15,5 @@
   in place of the whole category tree, and lists them when there are only a few
 - options: category threshold, categories listed per level, subcategories per page, category
   search results
+- declares to the Admin API add-on, where installed, that none of its settings is a secret, so
+  that add-on can show their values
