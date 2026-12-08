@@ -42,6 +42,11 @@ overwrites `_output/` from the database.
 `composer.json` is dev-only; `vendor/` never ships, and `build.json` strips the test and analysis
 files from the release.
 
+**`config.platform.php` is 8.3 while the add-on runs on PHP 7.2, and that is deliberate.** The test
+framework needs 8.3, and no Composer package ships, so the pin governs only the tools.
+`phpstan.floor.neon` is what checks the code itself at 7.2; do not lower the pin to match the floor,
+which would fail to resolve, and do not take 8.3 as the add-on's minimum.
+
 ```bash
 composer install
 vendor/bin/phpunit
