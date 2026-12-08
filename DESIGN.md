@@ -125,14 +125,30 @@ defaulting to 25, because a parent of 919 categories still cost 122 ms and 400 K
 children listed. The current category is always shown, and a capped list ends in a row giving the
 number not shown and pointing at the search, which is the way to the rest.
 
-### A container page's own list of children is left to the style property
+### A container page's own list of children is paginated
 
-**The body of a container category page lists its subcategories too** (`descendentTree`), all of
-them, and the add-on leaves that list complete. It is the page a member opens to browse that
-container, so it is the one place a full list is what was asked for, and the forum already
-controls it: XFMG's *Display category list* style property shows it on container pages under its
-default, *container list only*, and hides it under *never*. Proposed to Simon on 2026-12-08 in
-place of capping it; the add-on can add a cap later if a large container needs one.
+**The body of a container category page lists its subcategories** (`descendentTree`), and stock
+lists all of them, nested. Above the threshold the add-on pages that list instead: one page of
+direct children, 50 by default, in display order, with page navigation of its own. Simon decided on
+2026-12-08, since a container such as a country can hold hundreds; capping it would hide most of
+the page a member opens to browse that container, and leaving it complete keeps its cost.
+
+- **It pages separately from the media below it**, through a parameter of its own,
+  `category_page`, so moving through the list keeps the media page and the reverse. Core's
+  `<xf:pagenav>` takes a `pageparam` attribute for exactly this. Each navigation's links carry the
+  other's current page.
+- **Only direct children are listed**, each with its counts rolled up from the map. Stock nests
+  grandchildren under them; with paging the nesting is dropped, and a child that is itself a
+  parent is opened to see its own.
+- **The page is cut from the map, not from SQL.** Paging rows with `LIMIT` and `OFFSET` and then
+  filtering by permission would give short and uneven pages. The map already holds the viewable
+  children in order, so a page is a slice of their ids, and only that slice becomes entities. The
+  total for the navigation is the count of viewable children.
+- **The *Display category list* style property still decides whether the list is shown at all**:
+  under *never* nothing is listed and there is nothing to page.
+- **The canonical-URL check leaves the parameter alone.** The container action asserts a canonical
+  link built with `page` alone, but `Controller::assertCanonicalUrl()` compares only the path, and
+  when it does redirect it carries the request's query string over. Read in XF 2.3.14.
 
 What the property does, read from XFMG 2.3.14's templates, since its labels do not say:
 
@@ -373,6 +389,7 @@ and the README should say so.
 | category threshold | 100 | below this many categories the add-on leaves pages alone |
 | list cap | 25 | the most siblings or children listed |
 | search results | 10 | the most results the type-ahead returns |
+| subcategories per page | 50 | the most children a container page lists on one page |
 
 ## Not in scope
 
@@ -385,8 +402,7 @@ and the README should say so.
 - **Whether `XF.SearchAutoComplete` exists on 2.3.0**, and its exact result format; to read from
   the 2.3.0 release before relying on it. If it does not, the floor rises or the add-on ships a
   small script.
-- **Whether Simon agrees to leave a container page's own list complete**, under the style
-  property, rather than capping it.
+- **Whether `<xf:pagenav pageparam>` exists on 2.3.0**, as it does on 2.3.14.
 - **What a converted container page with hundreds of descendants costs**, and so whether the count
   fix planned for the gallery index has to cover container pages in the first release.
 - **The threshold's default**, and whether it counts all categories or only those viewable.
