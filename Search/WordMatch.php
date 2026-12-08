@@ -17,6 +17,44 @@ class WordMatch
 	const SEPARATORS = [' ', '-', '(', '/', '.', ',', ';', "'", "\u{2019}", '"'];
 
 	/**
+	 * Lower-case letters that utf8mb4_general_ci treats as letters of their own rather than as a
+	 * base letter with an accent, mapped to the plain letters a visitor without them would type.
+	 * Accents that decompose (é, ü, ç) and case are left to the collation.
+	 */
+	const FOLD = [
+		'ø' => 'o', 'æ' => 'ae', 'œ' => 'oe', 'ł' => 'l', 'ŀ' => 'l', 'đ' => 'd', 'ð' => 'd',
+		'þ' => 'th', 'ß' => 'ss', 'ħ' => 'h', 'ŧ' => 't', 'ŋ' => 'n', 'ĳ' => 'ij', 'ƒ' => 'f',
+		'ǥ' => 'g', 'ɨ' => 'i',
+	];
+
+	/**
+	 * The text as a stored folded column should hold it: lower-cased, with the letters in FOLD
+	 * replaced. Search such a column and a word typed without those letters still finds the name.
+	 */
+	public static function fold(string $text): string
+	{
+		return strtr(mb_strtolower($text), self::FOLD);
+	}
+
+	/**
+	 * A SQL expression giving the same result as fold() for a column, for searching names that are
+	 * not stored folded. It costs a little on every row, so suits thousands of names, not millions.
+	 *
+	 * @param string $column written into the SQL as given: a column name from code, never input
+	 */
+	public static function foldSql(string $column): string
+	{
+		$db = \XF::db();
+		$sql = "LOWER({$column})";
+		foreach (self::FOLD AS $from => $to)
+		{
+			$sql = "REPLACE({$sql}, " . $db->quote($from) . ', ' . $db->quote($to) . ')';
+		}
+
+		return $sql;
+	}
+
+	/**
 	 * Splits a query into lower-cased words, in order, without duplicates.
 	 *
 	 * @return string[]
@@ -33,10 +71,12 @@ class WordMatch
 	}
 
 	/**
-	 * A WHERE fragment requiring every word to start a word in the column. With no words it
-	 * matches nothing.
+	 * A WHERE fragment requiring every word to start a word in the column. Each word matches as
+	 * typed or folded, so a column of fold() output, or foldSql() of a column, is found by a word
+	 * typed without the letters in FOLD, and a plain column still matches as before. With no words
+	 * it matches nothing.
 	 *
-	 * @param string $column written into the SQL as given: a column name from code, never input
+	 * @param string $column written into the SQL as given: a column or foldSql(), never input
 	 * @param string[] $words
 	 */
 	public static function condition(string $column, array $words): string
@@ -52,11 +92,15 @@ class WordMatch
 				continue;
 			}
 
-			$escaped = $db->escapeLike($word);
-			$any = [$column . ' LIKE ' . $db->quote($escaped . '%')];
-			foreach (self::SEPARATORS AS $separator)
+			$any = [];
+			foreach (self::variants($word) AS $variant)
 			{
-				$any[] = $column . ' LIKE ' . $db->quote('%' . $separator . $escaped . '%');
+				$escaped = $db->escapeLike($variant);
+				$any[] = $column . ' LIKE ' . $db->quote($escaped . '%');
+				foreach (self::SEPARATORS AS $separator)
+				{
+					$any[] = $column . ' LIKE ' . $db->quote('%' . $separator . $escaped . '%');
+				}
 			}
 
 			$required[] = '(' . implode(' OR ', $any) . ')';
@@ -67,15 +111,30 @@ class WordMatch
 
 	/**
 	 * An ORDER BY fragment: names beginning with the query first, then the shorter name, then
-	 * alphabetically.
+	 * alphabetically. The query matches as typed or folded, as for condition().
 	 *
-	 * @param string $column written into the SQL as given: a column name from code, never input
+	 * @param string $column written into the SQL as given: a column or foldSql(), never input
 	 */
 	public static function order(string $column, string $query): string
 	{
 		$db = \XF::db();
-		$prefix = $db->quote($db->escapeLike(trim($query)) . '%');
+		$begins = [];
+		foreach (self::variants(trim($query)) AS $variant)
+		{
+			$begins[] = "{$column} LIKE " . $db->quote($db->escapeLike($variant) . '%');
+		}
 
-		return "CASE WHEN {$column} LIKE {$prefix} THEN 0 ELSE 1 END, CHAR_LENGTH({$column}), {$column}";
+		return 'CASE WHEN ' . implode(' OR ', $begins) . " THEN 0 ELSE 1 END, CHAR_LENGTH({$column}), {$column}";
+	}
+
+	/**
+	 * The word as typed, lower-cased, and folded, when the two differ: the first matches a column
+	 * that is not folded, the second a folded one.
+	 *
+	 * @return string[]
+	 */
+	protected static function variants(string $word): array
+	{
+		return array_values(array_unique([mb_strtolower($word), self::fold($word)]));
 	}
 }

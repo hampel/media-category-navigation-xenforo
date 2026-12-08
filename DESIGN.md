@@ -136,44 +136,73 @@ they may add media to. Results carry the title, the breadcrumb from the category
 matched where it was not the title, and the link: the category in `view` mode,
 `media/categories/<id>/add` in `add` mode.
 
-### Matching is by the start of any word, decided by the database
+### Matching is by the start of any word, in SQL
 
 **Each word of the query must match the start of some word in the name, in any order.** `safari`
 finds *San Diego Zoo Safari Park*, as does `zoo saf`; `afari` does not. A query is trimmed, split
 on whitespace, and must have at least two characters.
 
-**The whole test runs in SQL, so the column's collation decides what counts as equal**, for titles
-and for listeners alike. There is no folding in PHP to keep in step with it. For each query word
-the condition is the column beginning with the word, or containing it straight after a word
-separator: a space, a hyphen, an opening parenthesis, a slash, a full stop, a comma, a semicolon,
-a straight or curly apostrophe, or a double quote. A word after any other punctuation is not found;
-that is accepted.
+**The test runs in SQL.** For each query word the condition is the column beginning with the word,
+or containing it straight after a word separator: a space, a hyphen, an opening parenthesis, a
+slash, a full stop, a comma, a semicolon, a straight or curly apostrophe, or a double quote. A word
+after any other punctuation is not found; that is accepted.
 
-**What the collation folds is narrower than it looks.** Tested on MariaDB 11.8 with
-`utf8mb4_general_ci`, the collation of XenForo's tables, on 2026-12-08:
+### Letters the collation leaves alone are folded, and stored folded
 
-| folded | not folded |
+**`kobenhavn` finds *København*, `lodz` finds *Łódź*, and `strasse` finds *Straße*.** Without that a
+title is unreachable to anyone without the letter on their keyboard. Simon asked for it on
+2026-12-08, before the first release fixed the rule in practice.
+
+**The collation does most of it and is left to.** Tested on MariaDB 11.8 with `utf8mb4_general_ci`,
+the collation of XenForo's tables, on 2026-12-08:
+
+| folded by the collation | not folded by it |
 |---|---|
-| case, in every script tested; accents that decompose to a base letter and a mark (`ó`, `é`, `ï`); `ß` as `s`; dotless `ı` as `i`; `Ё` as `Е` | `ø` and `o`, so `kobenhavn` does not find *København*; `ł`, `æ`, `đ`, `þ`, `œ` |
+| case, in every script tested; accents that decompose to a base letter and a mark (`ó`, `é`, `ü`, `ç`, `ş`, `ž`); `ß` as a single `s`; dotless `ı` as `i`; `Ё` as `Е` | `ø`, `æ`, `œ`, `ł`, `ŀ`, `đ`, `ð`, `þ`, `ħ`, `ŧ`, `ŋ`, `ĳ`, `ƒ`, `ǥ`, `ɨ` |
 
-Under another collation the answer changes, which is the point of leaving it to the database: a
-title and a listener's name on the same collation are always folded the same way.
+**`WordMatch::fold()` maps the right-hand column to the letters a visitor would type instead**:
+`ø` to `o`, `æ` to `ae`, `œ` to `oe`, `ß` to `ss`, `þ` to `th`, and so on, after lower-casing.
+Nothing else changes, so non-Latin scripts are left as they are and the collation still handles
+their case. `WordMatch::foldSql()` is the same mapping as a SQL expression, and a test holds the two
+to the same output for every name in its fixture.
+
+**Each query word is matched both as typed and folded**, so a folded column is found by `kobenhavn`
+and by `københavn`, and a column that is not folded still matches everything it matched before.
+
+**Titles are stored folded, in a column of this add-on's on `xf_mg_category`.** Folding on the fly
+costs too much for a search sent on every keystroke. Measured over 5,000 names on 2026-12-08:
+
+| the names searched | per search |
+|---|---|
+| a stored folded column | about 3 ms |
+| `foldSql()` in a derived table the optimiser does not merge | about 8 ms |
+| `foldSql()` merged into the outer query, re-evaluated for every `LIKE` | 40 to 50 ms |
+
+The column, `hampel_mcn_title_folded`, is set from the title when a category is saved, by an
+extension of `XFMG\Entity\Category`, filled for every category on install, and rebuilt by a job
+that can be run again. Uninstall drops it. It is wider than the title, since `æ` becomes two
+letters.
+
+**Collating the column differently was considered and rejected.** `utf8mb4_unicode_520_ci` folds
+`ø`, `ł` and `đ`, but not the letters that expand — `æ`, `ß`, `œ`, `þ` — and it stops `stasfurt`
+finding *Staßfurt*, which `general_ci` allows. The Zoos add-on's session measured that on
+2026-12-08.
 
 **It is the column's collation that counts, not the connection's.** A string literal takes the
-connection's collation, and on MariaDB 11.8 that defaults to `utf8mb4_uca1400_ai_ci`, which does
-fold `ø` to `o`. Compared with a column, the column's collation wins, so the search is right; but a
-test written against literals in a derived table would test the wrong thing, and this add-on's own
-tests use a temporary table with the title column's collation for that reason.
+connection's collation, and on MariaDB 11.8 that defaults to `utf8mb4_uca1400_ai_ci`, which folds
+more. Compared with a column, the column's collation wins, so the search is right; but a test
+written against literals in a derived table would test the wrong thing, and this add-on's own tests
+use a temporary table with the title column's collation for that reason.
 
-**Results are ranked:** names that begin with the query first, then other word matches; within
-each, the shorter name first, then alphabetically. A category found by its title and by a listener
-is shown once, as the title match. The add-on ranks the merged set itself, folding in PHP with
-`mb_strtolower()` and, where the intl extension is present, accents stripped; a disagreement with
-the collation there changes only the order of results, never which are found.
+### Ranking
 
-**For titles, this is a scan, and that is fine at this scale.** The condition over a few thousand
-rows costs about a millisecond. A gallery with tens of thousands of categories would want a word
-table, which is not built until one exists.
+**Names that begin with the query come first, then other word matches; within each, the shorter
+name first, then alphabetically.** A category found by its title and by a listener is shown once,
+as the title match. The add-on ranks the merged set itself, comparing `fold()` forms in PHP; a
+disagreement with the collation there changes only the order of results, never which are found.
+
+**For titles, this is a scan, and that is fine at this scale.** A gallery with tens of thousands of
+categories would want a word table, which is not built until one exists.
 
 ### The front end
 
@@ -228,13 +257,21 @@ public static function searchTerms(string $query, array $words, int $limit, arra
 ```
 
 - **`WordMatch::condition(string $column, array $words): string`** returns a `WHERE` fragment
-  requiring every word to start a word in `$column`. The words are escaped for `LIKE` and quoted
-  inside it. With no words it matches nothing.
+  requiring every word to start a word in `$column`, each word matching as typed or folded. The
+  words are escaped for `LIKE` and quoted inside it. With no words it matches nothing.
 - **`WordMatch::order(string $column, string $query): string`** returns an `ORDER BY` fragment in
   the ranking order above, so that the `$limit` a listener keeps are the ones the add-on would
   have ranked highest.
-- **`$column` is written into the SQL as given.** Pass a column name from your own code, never
-  anything from the request.
+- **`WordMatch::fold(string $text): string`** gives the folded form of a name, to store beside it.
+- **`WordMatch::foldSql(string $column): string`** gives the same as a SQL expression.
+- **`$column` is written into the SQL as given.** Pass a column name or `foldSql()` of one, from
+  your own code, never anything from the request.
+
+**To be found by a word typed without `ø`, `æ`, `ß` and the rest, search folded names**, as titles
+are. Store `fold($name)` in a column of its own and pass that column, which is what the example's
+`name` would become. For a few thousand names, `foldSql('name')` in a derived table the optimiser
+does not merge also works, at the cost measured above. A listener that searches its names unfolded
+still finds everything it found before folding existed; it only misses the folded spellings.
 
 **Calling it needs no dependency.** The event fires only when this add-on is installed, so code
 inside the listener can use its classes without the listening add-on requiring it.
@@ -265,8 +302,9 @@ query of every search, but each add-on filling it would have to keep it in step 
 rename and delete, and it would need a rebuild job. A query-time event leaves each add-on's names
 in its own tables. If a listener proves too slow, the table is the fallback.
 
-**The name, signature, matching rule and the `WordMatch` methods are a public contract.** Changing
-any of them is a breaking change, made only in a version bump that says so in `CHANGELOG.md`.
+**The name, signature, matching rule and the four `WordMatch` methods are a public contract.**
+Changing any of them is a breaking change, made only in a version bump that says so in
+`CHANGELOG.md`.
 
 ## The add-media page
 
