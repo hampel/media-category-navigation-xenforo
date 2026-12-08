@@ -135,8 +135,8 @@ the page a member opens to browse that container, and leaving it complete keeps 
 
 - **It pages separately from the media below it**, through a parameter of its own,
   `category_page`, so moving through the list keeps the media page and the reverse. Core's
-  `<xf:pagenav>` takes a `pageparam` attribute for exactly this. Each navigation's links carry the
-  other's current page.
+  `<xf:pagenav>` takes a `pageparam` attribute for exactly this, in 2.3.0 Patch 2 as in 2.3.14.
+  Each navigation's links carry the other's current page.
 - **Only direct children are listed**, each with its counts rolled up from the map. Stock nests
   grandchildren under them; with paging the nesting is dropped, and a child that is itself a
   parent is opened to see its own.
@@ -253,7 +253,11 @@ categories would want a word table, which is not built until one exists.
 ### The front end
 
 **Core's `XF.SearchAutoComplete`**, which posts its form to a URL and opens the chosen result's
-link, so the add-on ships no JavaScript of its own if it holds on the 2.3.0 floor. It appears above
+link, so the add-on ships no JavaScript of its own. It is in 2.3.0 Patch 2, the oldest 2.3 release
+archived here, and its code is identical there and in 2.3.14 (checked 2026-12-08). The endpoint
+answers as core's search does: `results`, each with `id`, `type`, `text`, `url`, `iconHtml` and
+`desc`, and `q`. The breadcrumb, and the name that matched where it was not the title, go in
+`desc`. The handler highlights the start of each typed word itself. It appears above
 the category list in the gallery side navigation, by a template modification on
 `xfmg_gallery_wrapper`, and on the add-media page.
 
@@ -399,10 +403,6 @@ and the README should say so.
 
 ## Open questions
 
-- **Whether `XF.SearchAutoComplete` exists on 2.3.0**, and its exact result format; to read from
-  the 2.3.0 release before relying on it. If it does not, the floor rises or the add-on ships a
-  small script.
-- **Whether `<xf:pagenav pageparam>` exists on 2.3.0**, as it does on 2.3.14.
 - **What a converted container page with hundreds of descendants costs**, and so whether the count
   fix planned for the gallery index has to cover container pages in the first release.
 - **The threshold's default**, and whether it counts all categories or only those viewable.
