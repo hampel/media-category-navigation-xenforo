@@ -75,6 +75,10 @@ public static function searchTerms(string $query, array $words, int $limit, arra
   order with `WordMatch::order($column, $query)`, so names are found and ranked as titles are.
 - Do not check permissions. Categories the visitor may not view are dropped afterwards.
 
+**Uninstalling this add-on removes every add-on's listener to the event**, because XenForo
+deletes an event's listeners with the event. After reinstalling it, rebuild each add-on that
+listens, from *Add-ons* in the control panel. An upgrade keeps them.
+
 The event's description in the control panel has a complete example. `DESIGN.md`, in the source
 repository rather than the release, has the full contract and the reasoning behind it.
 

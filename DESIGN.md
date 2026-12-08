@@ -376,6 +376,12 @@ common words would not match the way titles do.
 - **Answer for categories.** Mapping one's own records to categories is the listener's job, since
   only it knows which category owns what.
 
+**Uninstalling this add-on deletes every listener to the event, whoever owns it.**
+`XF\Entity\CodeEvent::_postDelete()` deletes the event's rows from `xf_code_event_listener`, so a
+listening add-on keeps its listener only in its own files until it is rebuilt or re-imported. An
+upgrade does not delete the event. Found on 2026-12-08, when an uninstall and reinstall on a
+development forum removed a listening add-on's listener.
+
 **Query time was chosen over a terms table this add-on would own.** A shared table would make one
 query of every search, but each add-on filling it would have to keep it in step through every
 rename and delete, and it would need a rebuild job. A query-time event leaves each add-on's names
