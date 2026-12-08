@@ -62,8 +62,11 @@ class AddableCategoriesTest extends TestCase
 
 	public function test_a_member_is_offered_what_stock_would_offer(): void
 	{
-		$addable = $this->addable(100);
+		// a cap of every candidate on this forum, so the categories are listed however many the
+		// forum already has; a fixed cap passes only on a forum with fewer
+		$addable = $this->addable($this->addable(1)->candidates());
 		$this->assertTrue($addable->any());
+		$this->assertNotNull($addable->categories(), 'the cap did not cover every candidate');
 
 		$ours = $this->ours($addable);
 		$this->assertContains('Mcnadd Zoo 1', $ours);
