@@ -307,8 +307,9 @@ public static function searchTerms(string $query, array $words, int $limit, arra
   Match these, not `$query`.
 - **`$limit`** is the most matches the add-on will use. Add no more than that.
 - **`$matches`** is keyed by category id, and **starts empty**: title matches are kept apart and
-  merged over it afterwards. Add with `$matches[$categoryId] ??= 'the name that matched';`, so
-  that when two listeners name the same category the first one's name stands.
+  merged over it afterwards. Add an entry only where `$matches[$categoryId]` is not already set,
+  so that when two listeners name the same category the first one's name stands. The examples
+  test with `isset()` rather than `??=`, which needs PHP 7.4, above XenForo 2.3's floor of 7.2.
 
 ### A listener matches with the add-on's own helper
 
@@ -330,7 +331,10 @@ public static function searchTerms(string $query, array $words, int $limit, arra
 
     foreach ($rows AS $row)
     {
-        $matches[$row['category_id']] ??= $row['name'];
+        if (!isset($matches[$row['category_id']]))
+        {
+            $matches[$row['category_id']] = $row['name'];
+        }
     }
 }
 ```

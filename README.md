@@ -70,7 +70,8 @@ public static function searchTerms(string $query, array $words, int $limit, arra
 ```
 
 - Add at most `$limit` entries to `$matches`, keyed by category id, each with the name that
-  matched, and keep any already there: `$matches[$categoryId] ??= $name;`.
+  matched, and keep any already there: set `$matches[$categoryId]` only if `isset()` says it is
+  not.
 - Match `$words` with `Hampel\MediaCategoryNav\Search\WordMatch::condition($column, $words)` and
   order with `WordMatch::order($column, $query)`, so names are found and ranked as titles are.
 - Do not check permissions. Categories the visitor may not view are dropped afterwards.
