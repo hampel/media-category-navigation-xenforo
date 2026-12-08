@@ -36,3 +36,20 @@ php cmd.php xf-addon:export Hampel/MediaCategoryNav             # DB -> _output/
 
 **Never run `xf-dev:export`** — its `--addon` defaults to every add-on on the install, and it
 overwrites `_output/` from the database.
+
+## Tests
+
+`composer.json` is dev-only; `vendor/` never ships, and `build.json` strips the test and analysis
+files from the release.
+
+```bash
+composer install
+vendor/bin/phpunit
+vendor/bin/phpstan analyse                        # level max
+vendor/bin/phpstan analyse -c phpstan.floor.neon  # syntax at the PHP 7.2 floor
+```
+
+**A test of search matching runs on a table column, never on string literals.** A literal takes
+the connection's collation, which can fold more than the column's, so a derived table of literals
+passes or fails for the wrong reason. `tests/Feature/WordMatchTest.php` builds a temporary table
+with the collation of `xf_mg_category.title`.

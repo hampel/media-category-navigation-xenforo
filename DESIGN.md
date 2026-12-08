@@ -145,8 +145,9 @@ on whitespace, and must have at least two characters.
 **The whole test runs in SQL, so the column's collation decides what counts as equal**, for titles
 and for listeners alike. There is no folding in PHP to keep in step with it. For each query word
 the condition is the column beginning with the word, or containing it straight after a word
-separator: a space, a hyphen, an opening parenthesis, a slash, a full stop, a straight or curly
-apostrophe, or a double quote. A word after any other punctuation is not found; that is accepted.
+separator: a space, a hyphen, an opening parenthesis, a slash, a full stop, a comma, a semicolon,
+a straight or curly apostrophe, or a double quote. A word after any other punctuation is not found;
+that is accepted.
 
 **What the collation folds is narrower than it looks.** Tested on MariaDB 11.8 with
 `utf8mb4_general_ci`, the collation of XenForo's tables, on 2026-12-08:
@@ -157,6 +158,12 @@ apostrophe, or a double quote. A word after any other punctuation is not found; 
 
 Under another collation the answer changes, which is the point of leaving it to the database: a
 title and a listener's name on the same collation are always folded the same way.
+
+**It is the column's collation that counts, not the connection's.** A string literal takes the
+connection's collation, and on MariaDB 11.8 that defaults to `utf8mb4_uca1400_ai_ci`, which does
+fold `ø` to `o`. Compared with a column, the column's collation wins, so the search is right; but a
+test written against literals in a derived table would test the wrong thing, and this add-on's own
+tests use a temporary table with the title column's collation for that reason.
 
 **Results are ranked:** names that begin with the query first, then other word matches; within
 each, the shorter name first, then alphabetically. A category found by its title and by a listener
@@ -222,7 +229,7 @@ public static function searchTerms(string $query, array $words, int $limit, arra
 
 - **`WordMatch::condition(string $column, array $words): string`** returns a `WHERE` fragment
   requiring every word to start a word in `$column`. The words are escaped for `LIKE` and quoted
-  inside it.
+  inside it. With no words it matches nothing.
 - **`WordMatch::order(string $column, string $query): string`** returns an `ORDER BY` fragment in
   the ranking order above, so that the `$limit` a listener keeps are the ones the add-on would
   have ranked highest.

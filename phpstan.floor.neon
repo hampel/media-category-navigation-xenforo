@@ -1,0 +1,23 @@
+# The floor check: the shipped code read as the oldest PHP it can run on. This add-on requires
+# XenForo 2.3, which runs on PHP 7.2. Level 0 makes this a syntax check only, which is what it is
+# for: a match, a union type or a nullsafe call fails here. It does not catch a function
+# newer than the floor, because PHPStan reads functions from the PHP it runs on.
+#
+#   vendor/bin/phpstan analyse -c phpstan.floor.neon
+
+includes:
+    - phpstan.neon
+
+parameters:
+    level: 0
+
+    phpVersion:
+        min: 70200
+        max: 80500
+
+    excludePaths:
+        analyse:
+            - tests
+
+    # Any ignore phpstan.neon carries is for a level-max report, so it has nothing to match here.
+    reportUnmatchedIgnoredErrors: false
